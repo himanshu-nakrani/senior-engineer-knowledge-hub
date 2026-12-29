@@ -257,7 +257,7 @@ export function Threshold() {
         </li>
       </ul>
       <div style={{ padding: '0 18px 20px' }}>
-        <p style={{ margin: '0 0 8px', fontSize: 15 }}>
+        <p style={{ margin: '0 0 8px', fontSize: '1rem' }}>
           Of every 100 flags, {real} {real === 1 ? 'is' : 'are'} fraud:
         </p>
         <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(50, 1fr)', gap: 2 }}>
@@ -293,7 +293,7 @@ export function Attention() {
     <>
       <div className="bar">
         <div>
-          <p style={{ margin: '0 0 6px', fontSize: 15 }}>Pick a word</p>
+          <p style={{ margin: '0 0 6px', fontSize: '1rem' }}>Pick a word</p>
           <div className="pickw">
             {TOKENS.map((t, i) => (
               <button key={i} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>
@@ -353,7 +353,7 @@ export function Attention() {
           );
         }}
       </Stage>
-      <div style={{ padding: '6px 18px 14px' }}>
+      <div className="tw" style={{ margin: 0, padding: '6px 18px 14px' }}>
         <table className="maths">
           <thead>
             <tr>
@@ -366,14 +366,14 @@ export function Attention() {
           <tbody>
             {row.map((r, i) => (
               <tr key={i} className={r.seen ? '' : 'hid'}>
-                <td>{r.token}</td>
+                <th scope="row">{r.token}</th>
                 <td>{r.score.toFixed(2)}</td>
                 <td>{r.seen ? r.scaled.toFixed(2) : 'hidden'}</td>
                 <td>
                   <span
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '1fr 44px',
+                      gridTemplateColumns: '1fr 2.75rem',
                       gap: 10,
                       alignItems: 'center',
                     }}
@@ -477,7 +477,7 @@ export function Sampling() {
         </button>
       </div>
       <div className="stage">
-        <p style={{ margin: '0 0 14px', fontSize: 18 }}>
+        <p style={{ margin: '0 0 14px', fontSize: '1.125rem' }}>
           “{PROMPT} <strong>…</strong>”
         </p>
         <ul className="bars">

@@ -1,5 +1,6 @@
 title: When to fine-tune, and how
 about: Prompt, retrieve or train, and LoRA in practice
+short: Try a better prompt first, then retrieval, and fine-tune last. Fine-tuning teaches style and format well, and new facts badly. LoRA trains a tiny part of the model, so it's cheap and easy to swap.
 level: AI
 asked: Fine-tuning came up in 4 of 59 AI interview reports
 ---
@@ -10,17 +11,17 @@ asked: Fine-tuning came up in 4 of 59 AI interview reports
 <tr><td>Specialised behaviour, tone or tool-use patterns</td><td>Supervised fine-tuning, then preference tuning</td></tr>
 <tr><td>Retrieval misses domain jargon</td><td>Fine-tune the embedding model or re-ranker</td></tr>
 </tbody></table></div>
-<h4>Data</h4>
+<h2>Data</h2>
 <ul><li>Quality beats quantity: a few hundred to a few thousand clean, diverse examples often suffice for a narrow task.</li><li>Deduplicate, remove personal data, balance classes, and hold out a test set from a different time period or users.</li><li>Format exactly like production inputs, including the system prompt.</li><li>Synthetic data from a strong model works well if a human reviews a sample and you filter by quality.</li></ul>
-<h4>Methods</h4>
+<h2>Methods</h2>
 <ul>
-<li><strong>Full fine-tuning:</strong> updates all weights. Needs a lot of GPU memory (weights + gradients + optimiser state ≈ 16 bytes per parameter in mixed precision with Adam, so a 7B model needs ~110 GB+).</li>
+<li><strong>Full fine-tuning:</strong> updates all weights. Needs a lot of GPU memory. Weights, gradients and optimiser state come to about 16 bytes per parameter in mixed precision with Adam. A 7B model needs ~110 GB or more.</li>
 <li><strong><abbr title="low-rank adaptation">LoRA</abbr>:</strong> freeze the base model; learn two small matrices A (d×r) and B (r×d) per target layer so the update is <code>ΔW = BA</code>, with rank r like 8–64. Trains ~0.1–1% of parameters; adapters are small files you can swap per customer.</li>
 <li><strong><abbr title="LoRA on a quantised model">QLoRA</abbr>:</strong> LoRA on a 4-bit quantised base model, so a 7–8B model fine-tunes on one 24 GB GPU.</li>
 <li><strong><abbr title="direct preference optimisation">DPO</abbr></strong> on (prompt, preferred, rejected) triples to steer behaviour after SFT.</li>
 <li>Hosted fine-tuning from model providers removes infrastructure work for supported models.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 from peft import LoraConfig
 from trl import SFTTrainer, SFTConfig
 from datasets import load_dataset
@@ -45,12 +46,13 @@ trainer = SFTTrainer(model=model, peft_config=lora,       # the trainer attaches
 trainer.model.print_trainable_parameters()        # under 1% of all weights
 trainer.train()
 trainer.save_model("adapter")                     # saves only the small LoRA weights</code></pre></div>
-<ul><li>Watch for <strong>overfitting</strong> (eval loss rising), <strong>catastrophic forgetting</strong> (general skills dropping; mix in general data, use LoRA, fewer epochs), and evaluate on your task eval, not just loss.</li><li>Tools: Hugging Face Transformers, PEFT, TRL, Axolotl, Unsloth.</li></ul>
-<h4>LoRA's size, calculated</h4>
-<p>For one weight matrix of 4,096 × 4,096, full fine-tuning updates 16.8 million numbers. LoRA with rank 16 trains two matrices, 4,096 × 16 and 16 × 4,096: 131,072 numbers, or 0.8%. Apply it to every linear layer of the 8B model described in <a href="#p13">Part 13</a> and you train about 42 million parameters, 0.5% of the model. In 16-bit that's a file of about 84 MB, so you can keep one per customer and swap them on one shared base model.</p>
-<h4>Before you start, write three numbers down</h4>
+<ul><li>Watch for <strong>overfitting</strong> (eval loss rising) and <strong>catastrophic forgetting</strong> (general skills dropping). Against forgetting, mix in general data, use LoRA or train for fewer epochs. Judge the model on your task eval, not just loss.</li><li>Tools: Hugging Face Transformers, PEFT, TRL, Axolotl, Unsloth.</li></ul>
+<h2>LoRA's size, calculated</h2>
+<p>For one weight matrix of 4,096 × 4,096, full fine-tuning updates 16.8 million numbers. LoRA with rank 16 trains two matrices, 4,096 × 16 and 16 × 4,096: 131,072 numbers, or 0.8%.</p>
+<p>Apply it to every linear layer of the 8B model described in <a href="#p13">Part 13</a> and you train about 42 million parameters, 0.5% of the model. In 16-bit that's a file of about 84 MB, so you can keep one per customer and swap them on one shared base model.</p>
+<h2>Before you start, write three numbers down</h2>
 <ol><li>The score of your best prompt on the current model.</li><li>The score a bigger model reaches with the same prompt. That's roughly what distilling could give you.</li><li>The score at which you'd ship.</li></ol>
-<p>If the first two are close, fine-tuning buys cost and speed, not quality. If neither is near the third, the problem is probably the data or the task definition.</p><h4>Interview questions</h4><div class="qa">
+<p>If the first two are close, fine-tuning buys cost and speed, not quality. If neither is near the third, the problem is probably the data or the task definition.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>A PM asks to fine-tune a model on the company wiki so it "knows" the company. What do you say?</summary><div>Fine-tuning is poor at reliably adding facts and they go stale when the wiki changes. RAG over the wiki gives fresher answers with citations and respects permissions. Fine-tuning is worth it later for tone, format or a cheaper model, measured against the RAG baseline on an eval set.</div></details>
 <details><summary>Your fine-tuned model is worse than the base model at things you didn't train. What do you do?</summary><div>That's catastrophic forgetting. Train less: fewer epochs, lower learning rate, lower rank. Mix in 10–20% general instruction data. Or keep the base model for everything else and send only the narrow task to the adapter. And add general-ability cases to your eval, so you see it before users do.</div></details>
 </div>

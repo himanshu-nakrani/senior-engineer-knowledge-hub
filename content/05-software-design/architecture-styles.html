@@ -1,5 +1,6 @@
 title: Architecture styles
 about: Monolith, modules, services and events, and what each costs
+short: Start with one well-organised application. Split out a service when a part needs its own scaling, its own team or its own release schedule. Every split adds network calls, and new ways to fail.
 level: Senior
 ---
 <p>Five common ways to arrange a system. Most real systems mix two or three of them.</p>
@@ -11,13 +12,13 @@ level: Senior
 <tr><td>Event-driven</td><td data-l="How it's built">Services publish events such as "order placed", and others react</td><td data-l="Good">Loose coupling</td><td data-l="Watch out for">The flow is hard to follow, so invest in tracing and clear event formats</td></tr>
 </tbody></table></div>
 <p>Move to services when teams or scale really hurt, and cut along business lines.</p>
-<h4>Three ideas that often come with them</h4>
+<h2>Three ideas that often come with them</h2>
 <ul>
 <li><strong>CQRS</strong> means separate models for writing and reading. For example, write to Postgres and read from a search index shaped for the page.</li>
 <li><strong>Event sourcing:</strong> store every change as an event, and work out the current state by replaying them. You get a perfect history. Changing event formats and running queries gets harder.</li>
 <li><strong>Domain-driven design:</strong> use the same words as the business. "Customer" means one thing to billing and another to support, so each gets its own model, called a bounded context. An aggregate is a group of objects that always change together, in one transaction.</li>
 </ul>
-<h4>Getting out of a monolith: the strangler approach</h4>
+<h2>Getting out of a monolith: the strangler approach</h2>
 <ol>
 <li><strong>Put a router in front</strong> so any path can be sent to old or new code.</li>
 <li><strong>Choose a first slice</strong> with a clear boundary, real change pressure and low risk. Notifications or search, not payments.</li>
@@ -25,7 +26,7 @@ level: Senior
 <li><strong>Run both and compare.</strong> Send copies of traffic to the new service, log differences, then shift traffic gradually.</li>
 <li><strong>Delete the old code.</strong> Migrations that skip this leave you running two systems for years.</li>
 </ol>
-<p>Conway's law applies: a system ends up shaped like the teams that build it. If one team owns six services, you have the costs of microservices without the benefit.</p><h4>Interview questions</h4><div class="qa">
+<p>Conway's law applies: a system ends up shaped like the teams that build it. If one team owns six services, you have the costs of microservices without the benefit.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>When would you not use microservices?</summary><div>Small team, unclear domain boundaries, early product still changing shape, or no investment yet in <abbr title="continuous integration and continuous delivery">CI/CD</abbr>, observability and on-call. A modular monolith gets most benefits with far less cost, and you can extract services later along proven boundaries.</div></details>
 <details><summary>How do you recognise a distributed monolith?</summary><div>Services have to be deployed together, share a database, or can't handle a request unless five others are up. A one-line feature needs changes in four repositories. You've paid for the network calls and kept the coupling. The fix is usually to merge services that always change together.</div></details>
 <details><summary>Synchronous call or event: how do you choose?</summary><div>If the caller can't continue without the answer (is this card valid?), call synchronously. If others need to know that something happened (order placed), publish an event. Events decouple uptime and teams, but you give up an immediate answer and have to design for delay, duplicates and reordering.</div></details>

@@ -1,5 +1,6 @@
 title: Vector search in depth
 about: HNSW, filters, compression and recall
+short: Vector search finds items with similar meaning by comparing lists of numbers. An index such as HNSW makes it fast by accepting that a few matches will be missed. Measure how many, on your own data.
 level: AI
 asked: Embeddings and vector search came up in 13 of 59 AI interview reports
 ---
@@ -12,7 +13,7 @@ asked: Embeddings and vector search came up in 13 of 59 AI interview reports
 <li><strong>Product quantisation:</strong> compresses vectors into short codes, cutting memory 10–30x at some accuracy cost.</li>
 <li><strong>Filtering:</strong> "similar docs where tenant = X and date &gt; Y". Pre-filtering can break graph search; good databases handle filtered HNSW natively.</li>
 </ul>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>-- pgvector in Postgres
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>-- pgvector in Postgres
 CREATE EXTENSION vector;
 CREATE TABLE chunks (id bigserial PRIMARY KEY, doc_id bigint, tenant_id bigint,
                      content text, embedding vector(1536));
@@ -23,15 +24,15 @@ ORDER BY embedding &lt;=&gt; $1     -- cosine distance to the query vector
 LIMIT 10;</code></pre></div>
 <p>One surprise: the index finds near vectors first and the <code>WHERE</code> is applied afterwards. For a small tenant you may get fewer than ten rows. Since pgvector 0.8 you can set <code>hnsw.iterative_scan</code> so that it keeps looking, or give each tenant its own partition.</p>
 <p><strong>Memory maths:</strong> 10M vectors × 1,536 dims × 4 bytes ≈ 61 GB before index overhead. That's why quantisation and smaller-dimension embeddings matter.</p>
-<h4 id="try-vector-search">Try it: how much does the index miss?</h4>
+<h2 id="try-vector-search">Try it: how much does the index miss?</h2>
 <p>Each dot stands for a text, and close dots mean similar things. Move the query to the border between two groups, then open more groups.</p>
 <div class="demo" data-lab="vector-search" data-card="Move a query over a map and see what an index misses"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Choosing index settings with a measurement</h4>
+<h2>Choosing index settings with a measurement</h2>
 <p>Approximate search trades recall for speed, and you can measure the trade. Take 200 real queries, find the true top 10 for each by brute force, then see what share the index returns as you raise <code>ef_search</code>. You might see 90% recall at 2 ms and 98% at 6 ms. Pick a point on that curve; don't accept a default you haven't looked at.</p>
 <ul>
 <li><strong>Quantise, then re-score:</strong> search over compressed vectors, take the top 100, and re-rank them using full-precision vectors on disk. Most of the memory saving, little of the recall loss.</li>
 <li><strong>Filters:</strong> if a filter keeps 0.1% of vectors, a graph search may wander without finding enough matches. For very selective filters, filter first and compare exactly.</li>
 <li><strong>Deletes and updates</strong> leave holes in a graph index. Plan periodic rebuilds.</li>
-</ul><h4>Interview question</h4><div class="qa">
+</ul><h2>Interview question</h2><div class="qa">
 <details><summary>Do you need a dedicated vector database?</summary><div>Often not. With up to a few million vectors and data already in Postgres, pgvector keeps vectors, permissions and text in one transaction and one backup. Look elsewhere when the index won't fit in memory, filtering at scale is slow, or vector traffic harms your main database.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Index 100k text chunks with HNSW and measure recall@10 against exact search at <code>ef_search</code> 40 and 200, with p95 latency for each.</p></aside>

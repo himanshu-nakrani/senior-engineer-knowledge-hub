@@ -1,5 +1,6 @@
 title: Calculus and optimisation
 about: Gradients, learning rates and Adam
+short: Training means changing the model's numbers a little, again and again, in the direction that lowers the error. The gradient gives the direction and the learning rate sets the step. AdamW is a good first choice.
 level: AI
 ---
 <ul>
@@ -10,7 +11,7 @@ level: AI
 <li><strong>Momentum and Adam:</strong> Adam keeps running averages of the gradient and its square to adapt the step per parameter. AdamW applies weight decay correctly and is the default for transformers.</li>
 <li><strong>Convex vs non-convex:</strong> linear and logistic regression have one global minimum; neural networks don't, but in practice good minima are plentiful.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Gradient descent for linear regression from scratch
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># Gradient descent for linear regression from scratch
 import numpy as np
 X = np.c_[np.ones(200), np.random.rand(200)]       # bias column + feature
 y = 3 + 2 * X[:, 1] + 0.1 * np.random.randn(200)
@@ -20,15 +21,15 @@ for _ in range(500):
     grad = 2 / len(y) * X.T @ (pred - y)            # derivative of mean squared error
     w -= lr * grad
 print(w)                                           # close to [3, 2]</code></pre></div>
-<h4 id="try-gradient-descent">Try it: roll downhill</h4>
+<h2 id="try-gradient-descent">Try it: roll downhill</h2>
 <p>Raise the learning rate until it overshoots, then add momentum. Click the map to start somewhere else.</p>
 <div class="demo" data-lab="gradient-descent" data-card="Tune the learning rate until it settles, or blows up"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Backpropagation by hand, once</h4>
-<p>Take one neuron: z = w·x + b, prediction p = σ(z), and cross-entropy loss L = −[y ln p + (1 − y) ln(1 − p)]. Go backwards with the chain rule:</p>
+<h2>Backpropagation by hand, once</h2>
+<p>Take one neuron: z = w·x + b. Its prediction is p = σ(z). The cross-entropy loss is L = −[y ln p + (1 − y) ln(1 − p)]. Go backwards with the chain rule:</p>
 <ol><li>dL/dp = (p − y) / (p(1 − p))</li><li>dp/dz = p(1 − p)</li><li>Multiply them: dL/dz = <strong>p − y</strong>. Everything else cancels.</li><li>dL/dw = (p − y)·x and dL/db = p − y</li></ol>
 <p>The gradient is simply "how wrong, times the input". That tidy cancellation is why sigmoid or softmax is paired with cross-entropy. With squared error the p(1 − p) factor stays, and a confidently wrong neuron barely learns.</p>
-<h4>Checking a gradient</h4>
-<p>Compare your formula with (L(w + ε) − L(w − ε)) / 2ε for a small ε such as 10⁻⁵, using 64-bit floats. If they agree to several digits, the formula is right. Do it whenever you write a custom layer or loss.</p><h4>Interview questions</h4><div class="qa">
+<h2>Checking a gradient</h2>
+<p>Compare your formula with (L(w + ε) − L(w − ε)) / 2ε for a small ε such as 10⁻⁵, using 64-bit floats. If they agree to several digits, the formula is right. Do it whenever you write a custom layer or loss.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Your loss becomes NaN after 300 steps. What do you check?</summary><div>Usually the learning rate is too high, or something takes the log of zero or divides by zero. Look at the gradient norm just before it blows up, lower the rate or add warm-up, clip gradients, use the framework's combined softmax-and-loss function, and check that batch for bad data. In 16-bit formats, overflow is another suspect; bf16 is far safer than fp16.</div></details>
 <details><summary>If you double the batch size, what should you do to the learning rate?</summary><div>A larger batch gives a less noisy gradient, so a bigger step is usually safe. Scaling the rate in proportion works for SGD up to a point, and closer to the square root is common with Adam. Treat both as starting guesses, use warm-up, and check validation loss, because very large batches stop helping.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Run the gradient descent example with learning rates of 0.01, 0.5 and 5. Explain what each one does to the loss.</p></aside>

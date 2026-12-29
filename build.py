@@ -34,9 +34,11 @@ ROUTES = {"s": "SDE 2", "n": "Senior Software Engineer", "a": "Senior AI Enginee
 AI_PARTS = range(12, 16)  # on the map, the AI line leaves the others here
 LESSON = re.compile(r"<!-- lesson: ([a-z0-9-]+) -->")
 LAB = re.compile(
-    r'<h4 id="(try-[a-z-]+)">Try it: (.*?)</h4>\n<p>.*?</p>\n<div class="demo" data-lab="([a-z-]+)" data-card="(.*?)">'
+    r'<h2 id="(try-[a-z-]+)">Try it: (.*?)</h2>\n<p>.*?</p>\n<div class="demo" data-lab="([a-z-]+)" data-card="(.*?)">'
 )
-GROUP = re.compile(r'<h3 class="gh">(.*?)</h3>')
+SHORT_FORM = re.compile(r'<abbr title="([^"]+)">(.*?)</abbr>(s?)')
+ROW_NAME = re.compile(r"(<tr[^>]*>)<td([^>]*)>(.+?)</td>")
+GROUP = re.compile(r'<h2 class="gh">(.*?)</h2>')
 
 
 def read(path):
@@ -77,6 +79,17 @@ def minutes(body):
     return max(3, round(len(text.words) / 130 + lines / 14))
 
 
+def accessible(body):
+    """Small changes that help people who use a keyboard or a screen reader."""
+    # a short form such as TTL becomes a button that shows what it stands for
+    body = SHORT_FORM.sub(
+        r'<button type="button" class="ab" aria-expanded="false">\2</button>\3<span class="ex" hidden> (\1)</span>',
+        body,
+    )
+    # the first cell names its row, so a screen reader can say it with every other cell
+    return ROW_NAME.sub(r'\1<th scope="row"\2>\3</th>', body)
+
+
 def render_lesson(path, group):
     settings, body = read(path)
     level = settings["level"]
@@ -93,12 +106,16 @@ def render_lesson(path, group):
         time = minutes(body)
         attributes += f' data-min="{time}"'
         meta = f'<span class="{f"lv {colour}".strip()}">{level}</span><span>{time} min</span>'
+        if "short" not in settings:
+            sys.exit(f"{path.relative_to(ROOT)} needs a line that starts with 'short: '")
+        summary = html.escape(settings["short"], quote=False)
+        body = f'<p class="short"><b>In short</b> {summary}</p>\n{body}'
     lesson["html"] = (
-        f'<details class="t{"" if lesson["counts"] else " ref"}"{attributes}'
+        f'<article class="t{"" if lesson["counts"] else " ref"}"{attributes}'
         f' data-on="{routes}" id="{path.stem}">'
-        f'<summary><a class="tt" href="#{path.stem}">{title}</a>'
-        f'<span class="ds">{about}</span><span class="mi">{meta}</span></summary>'
-        f'<div class="body">\n{body}</div></details>'
+        f'<div class="row"><a class="tt" href="#{path.stem}">{title}</a>'
+        f'<span class="ds">{about}</span><span class="mi">{meta}</span></div>'
+        f'<div class="body">\n{accessible(body)}</div></article>'
     )
     return lesson
 
@@ -117,7 +134,7 @@ def render_part(folder):
     if left_out:
         sys.exit(f"{folder.name}/_part.html doesn't list: {', '.join(sorted(left_out))}")
     by_id = {x["id"]: x["html"] for x in lessons}
-    body = LESSON.sub(lambda m: by_id[m[1]], frame)
+    body = LESSON.sub(lambda m: by_id[m[1]], accessible(frame))
     count = {r: sum(x["counts"] and r in x["routes"] for x in lessons) for r in ROUTES}
     kind = "part ai" if number in AI_PARTS else "part"
     page = f'<section class="{kind}" id="p{number}">\n{body}</section>'
@@ -228,6 +245,33 @@ def contents(parts):
     )
 
 
+# Reading settings: the name saved in the browser, its label, and (value, words) for each choice.
+# The first choice is the standard one and "auto" is never written to the page. The styles are in style.css.
+SETTINGS = [
+    ("theme", "Colours", [("auto", "Same as device"), ("light", "Light"), ("dark", "Dark")]),
+    ("contrast", "Contrast", [("auto", "Standard"), ("high", "High")]),
+    (
+        "size",
+        "Text size",
+        [("auto", "Standard"), ("large", "Large"), ("larger", "Larger"), ("largest", "Largest")],
+    ),
+    ("space", "Spacing between lines", [("auto", "Standard"), ("wide", "Wide")]),
+    ("font", "Letters", [("auto", "Standard"), ("clear", "Easier to tell apart")]),
+]
+
+
+def settings_form():
+    return "\n".join(
+        f'<fieldset class="chs"><legend>{label}</legend><div>'
+        + "".join(
+            f'<label><input type="radio" name="{name}" value="{value}"{" checked" if k == 0 else ""}>{words}</label>'
+            for k, (value, words) in enumerate(choices)
+        )
+        + "</div></fieldset>"
+        for name, label, choices in SETTINGS
+    )
+
+
 def check(page, lessons):
     """Return the mistakes that would show on the page."""
     problems = []
@@ -243,6 +287,12 @@ def check(page, lessons):
                 ast.parse(html.unescape(code))
             except SyntaxError as error:
                 problems.append(f'{lesson["id"]}: Python sample {k}, line {error.lineno}: {error.msg}')
+        # the lesson's title is the first heading, so the text may only use the second level
+        if levels := set(re.findall(r"<h([13-6])[ >]", lesson["body"])):
+            problems.append(f'{lesson["id"]}: use <h2> for headings, not <h{min(levels)}>')
+        for drawing in re.findall(r"<svg[^>]*>", lesson["body"]):
+            if "aria-label" not in drawing and "aria-hidden" not in drawing:
+                problems.append(f'{lesson["id"]}: a drawing has no aria-label that describes it')
     if page.count("data-lab=") != page.count("data-thumb="):
         problems.append("a demo has no card on the home page: check the lines around its heading")
     return problems
@@ -263,6 +313,7 @@ def main():
         "contents": contents(parts),
         "lessons": "\n".join(part["html"] for part in parts),
         "gallery": gallery(lessons),
+        "settings": settings_form(),
         "lab_count": sum(lesson["body"].count("data-lab=") for lesson in lessons),
         "ui_version": hashlib.sha256((SITE / "ui.js").read_bytes()).hexdigest()[:10],
         "sde2_count": total["s"],

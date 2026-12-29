@@ -1,5 +1,6 @@
 title: Observability
 about: Metrics, logs and traces, and which to open first
+short: Metrics tell you that something is wrong, traces tell you where, and logs tell you why. Open them in that order. Look at slow percentiles such as p99, because averages hide the people who are suffering.
 level: Senior
 ---
 <ul>
@@ -11,7 +12,7 @@ level: Senior
 <li><strong>Cardinality:</strong> putting user IDs into metric labels explodes storage. Put high-cardinality data in logs and traces.</li>
 <li><strong>Good alerts</strong> page a human only for user-facing symptoms that need action now (error budget burning). Everything else goes to a ticket or dashboard.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from opentelemetry import trace
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from opentelemetry import trace
 tracer = trace.get_tracer("orders")
 
 def place_order(req):
@@ -19,13 +20,14 @@ def place_order(req):
         span.set_attribute("order.items", len(req.items))
         with tracer.start_as_current_span("charge_payment"):
             charge(req)</code></pre></div>
-<h4>Why you can't average percentiles</h4>
-<p>If one server's p99 is 100 ms and another's is 900 ms, the overall p99 isn't 500 ms; it depends on how many requests each one served. Store histograms (counts per latency bucket), add up the buckets from all servers, and then calculate the percentile. That's what this query does:</p>
-<div class="code"><div><span>PromQL</span></div><pre data-lang="text" tabindex="0"><code>histogram_quantile(0.99,
+<h2>Why you can't average percentiles</h2>
+<p>If one server's p99 is 100 ms and another's is 900 ms, the overall p99 isn't 500 ms. It depends on how many requests each one served. Store histograms (counts per latency bucket), add up the buckets from all servers, and then calculate the percentile. That's what this query does:</p>
+<div class="code"><div><span>PromQL</span></div><pre data-lang="text"><code>histogram_quantile(0.99,
   sum by (le) (rate(http_request_duration_seconds_bucket{service="checkout"}[5m])))</code></pre></div>
-<h4>The maths of tails</h4>
-<p>If a page makes 30 backend calls in parallel and each has a 1% chance of being slow, the chance that at least one is slow is 1 − 0.99³⁰ = 26%. A p99 problem in one service is a problem for a quarter of page views. That's why large systems care so much about p99.</p>
-<h4>Sampling traces</h4>
-<p>Keeping every trace is expensive and most are boring. <strong>Head sampling</strong> decides at the start (keep 1%) and misses rare errors. <strong>Tail sampling</strong> waits until the trace is finished and keeps the slow and failed ones, plus a small share of normal ones for comparison.</p><h4>Interview question</h4><div class="qa">
+<h2>The maths of tails</h2>
+<p>Say a page makes 30 backend calls in parallel, and each has a 1% chance of being slow. The chance that at least one is slow is 1 − 0.99³⁰ = 26%. A p99 problem in one service is a problem for a quarter of page views. That's why large systems care so much about p99.</p>
+<h2>Sampling traces</h2>
+<p>Keeping every trace is expensive and most are boring.</p>
+<ul><li><strong>Head sampling</strong> decides at the start (keep 1%) and misses rare errors.</li><li><strong>Tail sampling</strong> waits until the trace is finished and keeps the slow and failed ones, plus a small share of normal ones for comparison.</li></ul><h2>Interview question</h2><div class="qa">
 <details><summary>Everything on your dashboard is green, but customers say it's broken. How?</summary><div>You're measuring your servers, not their experience. Requests that never reach you (DNS, <abbr title="content delivery network: copies of your files near users">CDN</abbr>, a crash in the app) don't count as errors. A 200 response carrying an error message looks like success. One region or one large customer disappears in the average. Add checks from outside, measure in the client, and count business events, such as orders per minute.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Add one trace with two nested spans to a service you own, then find the slowest step from the trace alone.</p></aside>

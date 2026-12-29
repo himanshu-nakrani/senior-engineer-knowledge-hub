@@ -1,5 +1,6 @@
 title: Data engineering for AI
 about: Clean, fresh, deduplicated data at scale
+short: Models are only as good as the data that feeds them. Build pipelines you can safely run twice, check data as it arrives, and remove duplicates. Delete from the search index whatever you delete at the source.
 level: AI
 ---
 <ul>
@@ -9,13 +10,13 @@ level: AI
 <li><strong>Documents for <abbr title="retrieval-augmented generation">RAG</abbr>:</strong> connect, parse, split, embed, index. The parts people forget are updates and deletions.</li>
 <li><strong>Labelling:</strong> write clear guidelines and measure how often two people agree. A model can suggest labels if people check them.</li>
 </ul>
-<h4>Pipelines you can run twice</h4>
+<h2>Pipelines you can run twice</h2>
 <p>Every step will be re-run one day, after a bug or a late file. Make each run replace its own output (one partition per day, overwritten) rather than append to it. Then a backfill is just a loop over dates, and a retry never doubles your numbers.</p>
-<h4>Formats and sizes</h4>
+<h2>Formats and sizes</h2>
 <ul>
 <li><strong>Parquet</strong> stores columns together with minimum and maximum values per block, so a query on one day and three columns may read 1% of the file.</li>
 <li><strong>Aim for files of a few hundred MB.</strong> A million tiny files makes listing them slower than reading them; compact regularly.</li>
 <li><strong>Table formats</strong> (Iceberg, Delta) add transactions on top. Readers see either the old version or the new, never half of each. And you can query the table as it was last Friday, which is what you need to rebuild a training set exactly.</li>
-</ul><h4>Interview question</h4><div class="qa">
+</ul><h2>Interview question</h2><div class="qa">
 <details><summary>One Spark task takes an hour while the other 199 finish in a minute. What's happening?</summary><div>Skew: one key has most of the rows, so one worker gets most of the data. Find it by counting per key. Handle nulls and defaults separately, since they're often the culprit; add a random suffix to the hot key and aggregate twice; or broadcast the smaller table so no shuffle is needed. Newer engines split skewed partitions automatically, if it's switched on.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Design the pipeline that keeps a RAG index fresh when a source page is edited, moved or deleted. Say how you would test the delete.</p></aside>

@@ -1,19 +1,20 @@
 title: PostgreSQL in production
 about: Pooling, VACUUM and partitioning
+short: Three things surprise people running Postgres: connections are expensive, dead rows need cleaning up, and some schema changes lock a whole table. Use a connection pool, watch autovacuum, and set a lock timeout on migrations.
 level: Senior
 ---
 <p>Postgres is the default database for most new products, and interviewers often ask how you'd run it under real load.</p>
-<h4>Connections are expensive</h4>
+<h2>Connections are expensive</h2>
 <p>Each Postgres connection is a separate OS process using several MB of memory. A few hundred is usually the practical limit. With 50 app pods each opening 20 connections you hit 1,000 and the database slows or refuses. Use a pooler such as <strong>PgBouncer</strong> in transaction mode, keep app pool sizes small, and watch for idle-in-transaction sessions holding locks.</p>
-<h4>MVCC and VACUUM</h4>
+<h2>MVCC and VACUUM</h2>
 <p>An <code>UPDATE</code> in Postgres writes a new row version and marks the old one dead. Dead rows ("bloat") are cleaned by <strong>autovacuum</strong>. If vacuum can't keep up (very hot tables, long-running transactions holding old snapshots), tables and indexes swell and queries slow. Watch <code>n_dead_tup</code> in <code>pg_stat_user_tables</code>, tune autovacuum per hot table, and avoid long transactions.</p>
-<h4>Partitioning</h4>
-<p>Split a huge table by range (month) or hash into child tables. Queries that filter on the partition key touch only the relevant partitions, and dropping old data becomes <code>DROP TABLE orders_2023_01</code> instead of a slow mass delete.</p>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>CREATE TABLE events (id bigint, user_id bigint, created_at timestamptz, payload jsonb)
+<h2>Partitioning</h2>
+<p>Split a huge table by range (month) or hash into child tables. Queries that filter on the partition key touch only the relevant partitions. Dropping old data becomes <code>DROP TABLE orders_2023_01</code> instead of a slow mass delete.</p>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>CREATE TABLE events (id bigint, user_id bigint, created_at timestamptz, payload jsonb)
   PARTITION BY RANGE (created_at);
 CREATE TABLE events_2026_12 PARTITION OF events
   FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');</code></pre></div>
-<h4>Everyday tools</h4>
+<h2>Everyday tools</h2>
 <ul>
 <li><code>pg_stat_statements</code>: which queries take the most total time. Optimise the top five first.</li>
 <li><code>pg_stat_activity</code>: what's running now, what's waiting on locks.</li>
@@ -22,14 +23,15 @@ CREATE TABLE events_2026_12 PARTITION OF events
 <li><strong><abbr title="Postgres's binary JSON type">JSONB</abbr></strong> with <abbr title="generalised inverted index">GIN</abbr> indexes for flexible attributes, but keep core fields as real columns.</li>
 <li>Read replicas for reporting; point-in-time recovery from WAL archives for backups.</li>
 </ul>
-<aside class="note scene"><p class="lab">A typical scenario</p><p>During a sale, an e-commerce team's checkout froze for four minutes. The cause wasn't traffic: a developer had run a migration adding a column with a default on a 200M-row table, which on their older Postgres version rewrote the whole table while holding a lock. Every checkout query queued behind it. The fix was policy: migrations run with a short <code>lock_timeout</code>, big changes follow expand-and-contract, and nothing schema-related ships during sale windows.</p></aside>
-<h4>What recent versions changed</h4>
+<aside class="note scene"><p class="lab">A typical scenario</p><p>During a sale, an e-commerce team's checkout froze for four minutes. The cause wasn't traffic. A developer had run a migration that added a column with a default to a 200M-row table. On their older Postgres version, that rewrote the whole table while holding a lock. Every checkout query queued behind it.</p>
+<p>The fix was policy: migrations run with a short <code>lock_timeout</code>, big changes follow expand-and-contract, and nothing schema-related ships during sale windows.</p></aside>
+<h2>What recent versions changed</h2>
 <ul>
 <li><strong>Postgres 18 (2025):</strong> asynchronous reads for scans and vacuum, <code>uuidv7()</code>, and skip scans on multicolumn indexes.</li>
 <li><strong>Postgres 19 (November 2026):</strong> autovacuum can clean a table's indexes in parallel and does the most urgent tables first. The number of I/O workers adjusts itself. And a replica can wait until it has caught up with a user's own write.</li>
 </ul>
 <p>Major upgrades no longer mean long downtime: replicate logically to a cluster on the new version, let it catch up, then switch over.</p>
-<h4>Backups you can trust</h4>
-<p>Take a base backup and archive the write-ahead log continuously. You can then restore to any moment, such as one second before someone ran a DELETE without a WHERE. A replica isn't a backup: it copies the mistake within milliseconds. Restore to a scratch server every month and time it. That time is your real recovery time.</p><h4>Interview question</h4><div class="qa">
+<h2>Backups you can trust</h2>
+<p>Take a base backup and archive the write-ahead log continuously. You can then restore to any moment, such as one second before someone ran a DELETE without a WHERE. A replica isn't a backup: it copies the mistake within milliseconds. Restore to a scratch server every month and time it. That time is your real recovery time.</p><h2>Interview question</h2><div class="qa">
 <details><summary>Autovacuum can't keep up with a hot table. What do you check first?</summary><div>Something holding back cleanup: a long-running transaction, a session left idle in a transaction, an abandoned replication slot, or a prepared transaction. Vacuum can't remove rows that any of them might still need. Clear that first. Then lower the table's vacuum scale factor so it runs more often on less, and check whether updates touch indexed columns unnecessarily.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Turn on <code>pg_stat_statements</code> in a local database, run your app, and explain the query that takes the most total time.</p></aside>

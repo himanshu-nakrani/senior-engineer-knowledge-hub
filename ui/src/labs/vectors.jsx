@@ -131,7 +131,7 @@ export function VectorSearch() {
                 aria-valuetext={`${Math.round(query[0] * 100)} across, ${Math.round(query[1] * 100)} down`}
                 cx={x(query[0])}
                 cy={y(query[1])}
-                r="11"
+                r="13"
                 onKeyDown={(e) => {
                   const d = keys[e.key];
                   if (!d) return;

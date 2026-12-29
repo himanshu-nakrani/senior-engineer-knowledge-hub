@@ -1,14 +1,15 @@
 title: Memory hierarchy and latency numbers
 about: How far each kind of storage is from the CPU, and why that decides speed
+short: Memory close to the CPU is tiny and fast. Memory further away is huge and slow. Most speed-ups come from touching slow storage less often, so learn these numbers to within a factor of ten.
 level: Core
 ---
-<figure><div aria-label="Diagram" class="fg fit" role="group" tabindex="0"><svg aria-label="Memory hierarchy from registers to network" role="img" viewBox="112 4 536 216">
+<figure><div aria-label="Diagram" class="fg fit" role="group"><svg aria-label="Memory hierarchy from registers to network" role="img" viewBox="112 4 536 216">
 <polygon class="bxa" points="380,10 440,50 320,50"></polygon><text text-anchor="middle" x="380" y="40">Registers</text>
 <polygon class="bxa" points="320,55 440,55 490,90 270,90"></polygon><text text-anchor="middle" x="380" y="78">L1 / L2 cache · 1–4 ns</text>
 <polygon class="bx" points="270,95 490,95 540,130 220,130"></polygon><text text-anchor="middle" x="380" y="118">L3 cache · ~15 ns</text>
 <polygon class="bx" points="220,135 540,135 590,170 170,170"></polygon><text text-anchor="middle" x="380" y="158">RAM · ~100 ns</text>
 <polygon class="bxs" points="170,175 590,175 640,215 120,215"></polygon><text text-anchor="middle" x="380" y="200">SSD ~100 µs · network ~0.5–250 ms</text>
-</svg></div><figcaption>Each step down holds far more and takes longer to reach: about 4x longer between caches, about 1,000x longer from RAM to SSD.</figcaption></figure><h4>The idea</h4>
+</svg></div><figcaption>Each step down holds far more and takes longer to reach: about 4x longer between caches, about 1,000x longer from RAM to SSD.</figcaption></figure><h2>The idea</h2>
 <p>A CPU can do billions of operations a second, but it spends most of its time waiting for data. Data lives in layers: tiny and fast near the CPU, huge and slow far away. Fast code keeps the data it needs close.</p>
 <div class="tw"><table class="lat"><thead><tr><th scope="col">Operation</th><th scope="col">Rough time</th><th scope="col">Time on a log scale</th><th scope="col">Next to L1</th></tr></thead><tbody>
 <tr><td>L1 cache read</td><td>~1 ns</td><td><i style="--w:2%"></i></td><td>1x</td></tr>
@@ -22,8 +23,8 @@ level: Core
 <tr><td>Disk (HDD) seek</td><td>~10 ms</td><td><i style="--w:83%"></i></td><td>10 million x</td></tr>
 <tr><td>Round trip India ↔ US</td><td>~200–250 ms</td><td><i style="--w:99%"></i></td><td>200 million x</td></tr>
 </tbody></table></div>
-<p><strong>Cache lines:</strong> memory moves in 64-byte chunks. Reading one byte pulls in its 63 neighbours. So walking an array in order is fast (the next item is already cached), while chasing pointers across a linked list is slow (every node is a fresh trip to RAM).</p>
-<div class="code"><div><span>C</span></div><pre data-lang="c" tabindex="0"><code>// Row-major walk: fast, touches memory in order
+<p><strong>Cache lines:</strong> memory moves in 64-byte chunks. Reading one byte pulls in its 63 neighbours. So walking an array in order is fast, because the next item is already cached. Chasing pointers across a linked list is slow, because every node is a fresh trip to RAM.</p>
+<div class="code"><div><span>C</span></div><pre data-lang="c"><code>// Row-major walk: fast, touches memory in order
 for (i = 0; i &lt; N; i++)
   for (j = 0; j &lt; N; j++) sum += a[i][j];
 
@@ -31,15 +32,15 @@ for (i = 0; i &lt; N; i++)
 for (j = 0; j &lt; N; j++)
   for (i = 0; i &lt; N; i++) sum += a[i][j];</code></pre></div>
 <p><strong>False sharing:</strong> two threads write different variables that sit on the same cache line. Each write invalidates the other core's copy, so they slow each other down though they never share data. The fix is to pad or separate hot per-thread counters.</p>
-<h4>Going further: what else sits between you and RAM</h4>
+<h2>Going further: what else sits between you and RAM</h2>
 <ul>
 <li><strong>Prefetching:</strong> the CPU spots a steady stride and loads the next lines before you ask. Sequential scans benefit; random access doesn't.</li>
 <li><strong>TLB (translation lookaside buffer):</strong> a small cache of virtual-to-physical page mappings. Touching many scattered 4 KB pages misses in the TLB and costs a page-table walk. Large heaps and databases use huge pages (2 MB) so each entry covers more memory.</li>
 <li><strong><abbr title="non-uniform memory access">NUMA</abbr>:</strong> on multi-socket servers each CPU has its own RAM. Reading the other socket's memory is noticeably slower, so databases are often pinned to one node.</li>
 <li><strong>Branch prediction:</strong> the CPU guesses which way an <code>if</code> goes. A wrong guess throws away roughly 10–20 cycles of work. This is why filtering a sorted array can be faster than filtering the same data unsorted.</li>
 </ul>
-<h4>Layout beats cleverness</h4>
-<p>Say you have 10 million orders and want the total amount. With an array of objects, each 64-byte line brings in one amount and 56 bytes you don't need. With one array per field ("struct of arrays"), each line brings in eight amounts. Same algorithm, about an eighth of the memory traffic. Column stores, Parquet, Arrow and NumPy are all this one idea.</p><h4>Interview questions</h4>
+<h2>Layout beats cleverness</h2>
+<p>Say you have 10 million orders and want the total amount. With an array of objects, each 64-byte line brings in one amount and 56 bytes you don't need. With one array per field ("struct of arrays"), each line brings in eight amounts. Same algorithm, about an eighth of the memory traffic. Column stores, Parquet, Arrow and NumPy are all this one idea.</p><h2>Interview questions</h2>
 <div class="qa">
 <details><summary>Why is an array often faster than a linked list even for inserts in the middle?</summary><div>The array shift is a sequential memory move that the CPU and prefetcher handle very fast. The linked list needs to walk to the position first, and every hop is a likely cache miss of ~100 ns. For small and medium sizes the array wins despite being O(n).</div></details>
 <details><summary>Your service reads a 2 GB file per request. Why is it slow, and what would you do?</summary><div>Even at ~1 GB/s sequential SSD speed that's 2 seconds of I/O, plus memory pressure. Options: cache the parsed result in memory, keep only an index and seek, memory-map the file so the OS page cache does the work, or precompute what the request needs.</div></details>
@@ -47,4 +48,4 @@ for (j = 0; j &lt; N; j++)
 <details><summary>How would you estimate whether a job is limited by CPU or by memory?</summary><div>Compare the data it touches with memory bandwidth. A server core can stream very roughly 10 GB/s, so scanning 100 GB on one core takes about 10 seconds however simple the arithmetic is. If the runtime is close to that figure, you're memory bound: shrink or re-lay out the data. If it's far above, look at the computation.</div></details>
 </div>
 <aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Quoting Big-O while ignoring constants and cache behaviour.</li><li>Assuming network calls inside a data centre are free (they cost ~0.5 ms each, so 200 sequential calls is 100 ms).</li></ul></aside>
-<aside class="note try"><p class="lab">Check yourself</p><p>From memory, write the latency table to within one order of magnitude, and use it to estimate the time for 1,000 sequential database calls in the same region.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>From memory, write the latency table to within one order of magnitude. Then use it to estimate the time for 1,000 sequential database calls in the same region.</p></aside>

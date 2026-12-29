@@ -1,19 +1,20 @@
 title: Your main language in depth (Python)
 about: Data model, typing and the GIL, plus Java and TypeScript
+short: Interviewers expect you to know one language deeply: how it stores objects, what makes it slow, and how it handles concurrency. Pick one and learn its internals. Python is covered most, with notes on Java and TypeScript.
 level: Core
 ---
 <p>Pick one main language (Python for AI roles; Java, Go or TypeScript are common for backend). You should know how it works inside, not just its syntax.</p>
-<h4>Python internals worth knowing</h4>
+<h2>Python internals worth knowing</h2>
 <ul>
 <li><strong>Everything is an object</strong>, and variables are names bound to objects. Assignment never copies. <code>b = a</code> for a list means both names point to one list.</li>
 <li><strong>Mutable default arguments</strong> are created once: <code>def f(x=[])</code> shares one list across calls. Use <code>None</code> and create inside.</li>
 <li><strong>Memory:</strong> reference counting plus a cycle-detecting garbage collector.</li>
-<li><strong>The GIL</strong> (global interpreter lock) lets only one thread run Python bytecode at a time in CPython. Threads still help for I/O (the lock is released while waiting); for CPU work use <code>multiprocessing</code>, native libraries like NumPy that release the lock, or the newer free-threaded builds.</li>
+<li><strong>The GIL</strong> (global interpreter lock) lets only one thread run Python bytecode at a time in CPython. Threads still help for I/O (the lock is released while waiting). For CPU work, use <code>multiprocessing</code>, native libraries like NumPy that release the lock, or the newer free-threaded builds.</li>
 <li><strong>Generators</strong> produce values lazily with <code>yield</code>; good for streaming large files or LLM tokens.</li>
 <li><strong>Decorators</strong> wrap functions (retries, timing, caching). <strong>Context managers</strong> (<code>with</code>) guarantee cleanup.</li>
 <li><strong>Dunder methods</strong> like <code>__eq__</code>, <code>__hash__</code>, <code>__lt__</code> control equality, hashing and sorting. If you define <code>__eq__</code>, define <code>__hash__</code> consistently.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import functools, time, random
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import functools, time, random
 
 # on: the errors worth another try
 def retry(times=3, base=0.2, on=(TimeoutError, ConnectionError)):
@@ -32,9 +33,9 @@ def retry(times=3, base=0.2, on=(TimeoutError, ConnectionError)):
 
 @retry(times=5)
 def flaky_call(): ...</code></pre></div>
-<h4>Modern Python for production</h4>
+<h2>Modern Python for production</h2>
 <ul><li>Type hints everywhere, checked with <code>mypy</code> or <code>pyright</code>.</li><li><code>dataclasses</code> for plain records; <strong>Pydantic</strong> for validating external data (API bodies, LLM JSON output).</li><li>Environments with <code>uv</code> or Poetry, a lockfile committed, <code>ruff</code> for linting and formatting.</li></ul>
-<h4>Python's concurrency today</h4>
+<h2>Python's concurrency today</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Tool</th><th scope="col">Runs Python code in parallel?</th><th scope="col">Use it for</th></tr></thead><tbody>
 <tr><td><code>asyncio</code></td><td data-l="Runs Python code in parallel?">No, one thread</td><td data-l="Use it for">Thousands of network calls</td></tr>
 <tr><td><code>threading</code></td><td data-l="Runs Python code in parallel?">Not in the standard build</td><td data-l="Use it for">Blocking libraries, some I/O</td></tr>
@@ -42,7 +43,7 @@ def flaky_call(): ...</code></pre></div>
 <tr><td><code>multiprocessing</code></td><td data-l="Runs Python code in parallel?">Yes, separate memory</td><td data-l="Use it for">CPU work with data that's cheap to copy</td></tr>
 </tbody></table></div>
 <p>The free-threaded build has been officially supported since Python 3.14 (October 2025), but it's still a separate, optional build. Expect single-threaded code to run somewhat slower on it, so measure before you switch.</p>
-<h4>Details that come up in interviews</h4>
+<h2>Details that come up in interviews</h2>
 <ul>
 <li><strong>Closures capture variables, not values.</strong> <code>[lambda: i for i in range(3)]</code> gives three functions that all return 2. Bind the value with <code>lambda i=i: i</code>.</li>
 <li><strong><code>is</code> compares identity, <code>==</code> compares value.</strong> Use <code>is</code> for <code>None</code> and little else.</li>
@@ -50,7 +51,7 @@ def flaky_call(): ...</code></pre></div>
 <li><strong><code>__slots__</code></strong> replaces each instance's dict with fixed fields. Worth it when you hold millions of small objects.</li>
 <li><strong>Shallow copy:</strong> <code>copy.copy</code> shares nested objects; <code>copy.deepcopy</code> doesn't.</li>
 </ul>
-<h4>If your main language is Java</h4>
+<h2>If your main language is Java</h2>
 <p>Know these well enough to explain them:</p>
 <ul>
 <li>Memory areas (heap, stack, metaspace) and garbage collectors (G1, <abbr title="Java's low-pause garbage collector">ZGC</abbr>)</li>
@@ -58,7 +59,7 @@ def flaky_call(): ...</code></pre></div>
 <li><code>ConcurrentHashMap</code>, <code>CompletableFuture</code> and virtual threads</li>
 <li>Spring Boot basics: dependency injection, beans, transactions</li>
 </ul>
-<h4>If the job uses TypeScript</h4>
+<h2>If the job uses TypeScript</h2>
 <p>About 23% of adverts for AI engineers name it, in <a href="https://aishippingblog.com/p/what-1000-job-descriptions-reveal">one count of more than 1,000</a>. Know these:</p>
 <ul>
 <li><strong>Types are gone when it runs.</strong> They can't protect you from a bad API response or a model's JSON. Check outside data with a schema library such as Zod.</li>
@@ -67,7 +68,7 @@ def flaky_call(): ...</code></pre></div>
 <li><strong><code>Promise.all</code> gives up at the first failure,</strong> but the other calls carry on. <code>Promise.allSettled</code> waits for all of them. Neither limits how many run at once.</li>
 <li><strong>Give each kind of event a <code>type</code> field.</strong> The compiler then tells you when you've missed one, as it does here:</li>
 </ul>
-<div class="code"><div><span>TypeScript</span></div><pre data-lang="ts" tabindex="0"><code>type AgentEvent =
+<div class="code"><div><span>TypeScript</span></div><pre data-lang="ts"><code>type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string; input: unknown }
   | { type: "done"; tokens: number };
@@ -86,7 +87,7 @@ async function show(events: AsyncIterable&lt;AgentEvent&gt;, signal: AbortSignal
   }
   return answer;
 }</code></pre></div>
-<p>Pass the same <code>signal</code> to the request itself. Then a slow call stops at once, not at the next event.</p><h4>Interview questions</h4>
+<p>Pass the same <code>signal</code> to the request itself. Then a slow call stops at once, not at the next event.</p><h2>Interview questions</h2>
 <div class="qa">
 <details><summary>What's the difference between a list and a tuple, and when does it matter?</summary><div>Lists are mutable; tuples are immutable and hashable if their contents are, so tuples can be dict keys or set members. Tuples signal "fixed record" to readers.</div></details>
 <details><summary>How would you speed up a CPU-bound Python function?</summary><div>Profile first (<code>cProfile</code>, <code>py-spy</code>). Then: better algorithm, vectorise with NumPy, cache repeated work, move hot loops to a compiled extension (Cython, Rust with PyO3, Numba), or parallelise across processes.</div></details>

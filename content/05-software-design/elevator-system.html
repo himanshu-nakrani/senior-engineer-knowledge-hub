@@ -1,10 +1,12 @@
 title: Low-level design: elevator system
 about: States, dispatching and tests, in complete code
+short: The elevator problem tests states and scheduling. Each car keeps going one way until nobody ahead needs it, then turns round. A dispatcher picks the car for each call, and sits behind an interface so you can swap it.
 level: Core to senior
 ---
-<p><strong>Requirements:</strong> N elevators, M floors; hall buttons (up/down) on each floor; floor buttons inside each car; a dispatcher assigns hall calls; doors open and close; show direction and floor.</p>
+<p><strong>Requirements:</strong> </p>
+<ul><li>N elevators and M floors.</li><li>Hall buttons (up and down) on each floor, and floor buttons inside each car.</li><li>A dispatcher assigns each hall call to a car.</li><li>Doors open and close. Each car shows its direction and floor.</li></ul>
 <p><strong>Key insight:</strong> each elevator follows the <em>SCAN</em> (or LOOK) rule: keep moving in one direction while there are requests ahead, then reverse. The dispatcher's job is choosing which car takes a new hall call.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from enum import Enum
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from enum import Enum
 import heapq
 
 class Dir(Enum): UP = 1; DOWN = -1; IDLE = 0
@@ -53,6 +55,6 @@ class Dispatcher:
 <li>In a real building each car runs its own controller, and the dispatcher sends it messages.</li>
 <li>Next features: weight limits, an emergency stop, and cars that serve only the upper floors at 9 a.m.</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>How would you change the dispatcher for the morning rush?</summary><div>In the morning nearly everyone starts at the lobby and goes up. Send idle cars back to the lobby instead of leaving them where they stopped, let them fill before leaving, and serve floor ranges with dedicated cars. Because the cost function is a strategy, this is a new class chosen by time of day. If people enter their destination in the lobby, you can also group those going to the same floors.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Run the code with two calls to the same floor, then extend it with a <code>MAINTENANCE</code> state that takes no new calls.</p></aside>

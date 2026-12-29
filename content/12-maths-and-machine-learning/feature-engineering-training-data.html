@@ -1,11 +1,12 @@
 title: Feature engineering and training data
 about: Features that knew the future, and labels that lie
+short: On tables, better inputs beat better models. Use only what you'd have known at the moment of the prediction. A score that looks too good usually means the answer leaked into the inputs.
 level: AI
 ---
 <p>On tabular problems, better features beat better models most of the time. And most production failures come from the data, not the algorithm.</p>
-<h4>Every feature needs a timestamp</h4>
+<h2>Every feature needs a timestamp</h2>
 <p>For each training row, ask: "At the moment we'd have made this prediction, did we know this?" Building features this way is called a <strong>point-in-time join</strong>. The customer's number of orders must be the count <em>as of</em> the prediction time, not today's count.</p>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>-- Orders in the 30 days before each prediction. Never look at or past predicted_at.
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>-- Orders in the 30 days before each prediction. Never look at or past predicted_at.
 SELECT p.id, COUNT(o.id) AS orders_30d, COALESCE(SUM(o.total), 0) AS spend_30d
 FROM predictions p
 LEFT JOIN orders o
@@ -13,7 +14,7 @@ LEFT JOIN orders o
   AND o.created_at &lt;  p.predicted_at
   AND o.created_at &gt;= p.predicted_at - interval '30 days'
 GROUP BY p.id;</code></pre></div>
-<h4>Features that tend to work</h4>
+<h2>Features that tend to work</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Kind</th><th scope="col">Example</th><th scope="col">Careful with</th></tr></thead><tbody>
 <tr><td>Recent activity</td><td data-l="Example">Counts and sums over 1, 7 and 30 days</td><td data-l="Careful with">New customers have none; add an "account age" feature</td></tr>
 <tr><td>Change</td><td data-l="Example">This week divided by the usual week</td><td data-l="Careful with">Dividing by zero</td></tr>
@@ -22,15 +23,15 @@ GROUP BY p.id;</code></pre></div>
 <tr><td>Categories with many values</td><td data-l="Example">Average outcome per city (target encoding)</td><td data-l="Careful with">Leaks the label unless computed out of fold and smoothed</td></tr>
 <tr><td>Missing values</td><td data-l="Example">A flag that says "was missing"</td><td data-l="Careful with">The reason it's missing may be the real signal</td></tr>
 </tbody></table></div>
-<h4>Labels are data too</h4>
+<h2>Labels are data too</h2>
 <ul>
 <li><strong>Write the guideline before labelling.</strong> Have two people label the same 100 items. If they disagree on 20, the model can't do better than the definition.</li>
 <li><strong>Labels arrive late.</strong> Chargebacks take weeks, so recent rows marked "not fraud" may only be "not reported yet". Leave out rows that are too young.</li>
 <li><strong>Your own system shapes them.</strong> You only learn whether approved loans were repaid. Approve a small random share, or accept that you can't judge the rejected ones.</li>
 </ul>
-<h4>Training and serving must agree</h4>
+<h2>Training and serving must agree</h2>
 <p>If training computes a feature in SQL and serving computes it in Java, they'll differ. Share one definition (a feature store does this), or log the features at serving time and train on the log. The second needs patience, but it's correct by construction.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>One feature has far more importance than all the others. Are you pleased?</summary><div>Suspicious. Ask when and by whom it's filled in. A field like "account_status = closed" may be written because of the outcome you're predicting. Remove it and see whether performance falls to something believable. If it's real, make sure it will always be available, because the model now depends on it.</div></details>
 <details><summary>You have 500 labelled examples. What do you do?</summary><div>Start with a simple model or an LLM with a good prompt as a baseline. Spend effort on labels: use the current model to find the cases it's least sure of and label those first (active learning). Use an LLM to pre-label and people to correct. Hold back a clean test set of at least 200 and never train on it.</div></details>
 </div>

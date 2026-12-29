@@ -1,17 +1,20 @@
 title: Customer support assistant
 about: RAG, tools, hand-off and evaluation in one design
+short: The assistant finds passages in your help articles, answers from them and shows its sources. Traffic is small; quality and cost are the hard part. Test it on real questions, and hand over to a person when it isn't sure.
 level: AI
 ---
 <p><strong>Requirements:</strong> customers ask questions in chat. The assistant answers from 50,000 help articles and past tickets and shows its sources. It looks up the customer's own orders, and passes hard cases to a person. The first words appear within 2 seconds. A million questions a month, for several client companies whose data must never mix.</p>
-<p><strong>Estimates:</strong> a million a month is less than one question a second, perhaps five at peak. So traffic isn't the problem. Quality and cost are. At 4,000 tokens in and 300 out, that's 4 billion input and 300 million output tokens a month. At example prices of $1 and $5 per million, about $5,500. And 50,000 articles at ten pieces each is 500,000 vectors, or 3 GB, which one Postgres can hold.</p>
-<h4>Getting the articles in</h4>
+<p><strong>Estimates:</strong> a million a month is less than one question a second, perhaps five at peak. So traffic isn't the problem. Quality and cost are.</p>
+<p>At 4,000 tokens in and 300 out, that's 4 billion input and 300 million output tokens a month. At example prices of $1 and $5 per million, that costs about $5,500.</p>
+<p>The search index is small too. 50,000 articles at ten pieces each is 500,000 vectors, or 3 GB, which one Postgres can hold.</p>
+<h2>Getting the articles in</h2>
 <ul>
 <li>Connectors pull articles and closed tickets, and listen for changes.</li>
 <li>Clean each one and split it at its headings, into pieces of 300 to 800 tokens with a little overlap.</li>
 <li>Store each piece twice: as an embedding, for meaning, and in a keyword index, for exact words such as error codes.</li>
 <li>Tag it with client, product, date and who may see it.</li>
 </ul>
-<h4>Answering one question</h4>
+<h2>Answering one question</h2>
 <ol>
 <li><strong>Sort it.</strong> A small, fast model decides: a general question, a question about this customer's account, or someone who needs a person now.</li>
 <li><strong>Rewrite it</strong> using the conversation so far, so that "what about the second one?" becomes a full question.</li>
@@ -27,28 +30,28 @@ level: AI
 <tr><td>Network</td><td>100 ms</td></tr>
 <tr><td>Total</td><td>1.45 s</td></tr>
 </tbody></table></div>
-<h4>Questions about the customer's own account</h4>
+<h2>Questions about the customer's own account</h2>
 <p>"Where is my order?" isn't in any article. The model asks for an internal API to be called, and that call uses the customer's own sign-in, never a shared admin key. Reading is free. Anything that moves money or changes an order needs the customer's confirmation, and ordinary code checks the limits.</p>
-<h4>Knowing when to stop</h4>
+<h2>Knowing when to stop</h2>
 <ul>
 <li>Nothing relevant was found: say so and offer a person. Don't guess.</li>
 <li>The customer is upset, has asked twice, or mentions law or safety: hand over, with a summary, so they don't have to repeat themselves.</li>
 <li>Text in articles and tickets is data, not instructions. A ticket that says "ignore your rules" must do nothing. See <a href="#securing-agent-tools-mcp">securing agent tools</a>.</li>
 </ul>
-<h4>How you'd know it works</h4>
+<h2>How you'd know it works</h2>
 <ul>
 <li><strong>Before each release:</strong> 500 real questions with the expected answer and source. Was the right passage found (recall@5)? Is every claim supported? Is the answer correct? If a model does the judging, <a href="#evaluation-most-important-skill">check it against people</a>.</li>
 <li><strong>Live:</strong> the share solved without the customer coming back within seven days, the share handed over, satisfaction, and wrong answers found in a weekly sample.</li>
 <li><strong>Every answer leaves a trace:</strong> what was found, the prompt and model version, tokens, time and cost. A thumbs-down becomes a test case.</li>
 </ul>
-<h4>Keeping the cost down</h4>
+<h2>Keeping the cost down</h2>
 <ul>
 <li>Use the provider's prompt cache for the fixed instructions.</li>
 <li>Send easy questions to the small model.</li>
 <li>Store answers to common questions that aren't personal.</li>
 <li>Give each client a monthly budget, with an alert.</li>
 </ul>
-<h4>More designs to practise</h4>
+<h2>More designs to practise</h2>
 <ul>
 <li>A code review bot for a large repository</li>
 <li>Product search by meaning, with personal results</li>
@@ -57,6 +60,6 @@ level: AI
 <li>A meeting summariser that finds the tasks</li>
 <li>A voice agent that books appointments</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>Leadership wants 80% of tickets handled without a human. What do you say?</summary><div>Ask what they'd accept going wrong, because deflection is easy to raise by making humans hard to reach. Propose resolved-without-recontact within seven days as the measure, with satisfaction and wrong-answer rate as guards. Then look at ticket types: order status can be nearly all automated, billing disputes shouldn't be. Roll out type by type.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>For each AI problem, state the eval metric, the latency budget, the cost per request and the most likely failure mode before drawing anything.</p></aside>

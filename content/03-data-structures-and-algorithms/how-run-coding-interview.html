@@ -1,5 +1,6 @@
 title: How to run a coding interview
 about: What to say and do in each part of the 45 minutes
+short: You're marked on how you work as well as on the answer. Ask questions, state a simple solution, improve it, code it while talking, then test it yourself. Leave time for the last step.
 level: Core
 asked: A DSA round came up in 26 of 59 AI interview reports
 ---
@@ -12,11 +13,12 @@ asked: A DSA round came up in 26 of 59 AI interview reports
 <li><strong>Test:</strong> trace your example through the code, then edge cases. Fix bugs calmly and say what you found.</li>
 <li><strong>Finish with complexity</strong> and one possible follow-up improvement.</li>
 </ol>
-<h4>If the round allows an AI assistant</h4>
-<p>Meta has run an AI-enabled coding round since October 2025, Google is piloting one built around reading existing code, and Canva and others have their own versions. You usually get a small codebase and a built-in assistant, and you're graded on judgement: how you break the problem down, what you ask for, and whether you catch the assistant's mistakes. Ask your recruiter which rounds allow it, since most coding rounds still don't.</p>
+<h2>If the round allows an AI assistant</h2>
+<p>Meta has run an AI-enabled coding round since October 2025. Google is piloting one built around reading existing code. Canva and others have their own versions. </p>
+<p>You usually get a small codebase and a built-in assistant. You're graded on judgement: how you break the problem down, what you ask for, and whether you catch the assistant's mistakes. Ask your recruiter which rounds allow it, since most coding rounds still don't.</p>
 <ul><li>Read the code and say your plan before you prompt.</li><li>Ask for one small, testable piece at a time.</li><li>Read every line it writes, run the tests, and explain why the code is right.</li></ul>
 <p><strong>A practice plan that works:</strong> about 150 problems, by pattern. This hub has <a href="#practice-problems-by-pattern">a list of 160</a>, each with a hidden hint, and 50 of them marked to do first. Try each for 25 minutes. If you're stuck, read a solution, write it from scratch the next day, and do it again a week later. Repeating a few beats rushing through many.</p>
-<h4>What a strong 45 minutes looks like</h4>
+<h2>What a strong 45 minutes looks like</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Minutes</th><th scope="col">What you do</th><th scope="col">What you say</th></tr></thead><tbody>
 <tr><td>0–5</td><td data-l="What you do">Restate, ask about limits, work an example</td><td data-l="What you say">"Can values be negative? How large is n?"</td></tr>
 <tr><td>5–12</td><td data-l="What you do">Brute force, then a better idea</td><td data-l="What you say">"This is O(n²) because I rescan. A hash map removes the rescan."</td></tr>
@@ -24,6 +26,6 @@ asked: A DSA round came up in 26 of 59 AI interview reports
 <tr><td>30–38</td><td data-l="What you do">Trace an example, then edge cases</td><td data-l="What you say">"With an empty list we skip the loop and return 0."</td></tr>
 <tr><td>38–45</td><td data-l="What you do">Complexity and follow-ups</td><td data-l="What you say">"If the data didn't fit in memory, I'd…"</td></tr>
 </tbody></table></div>
-<p><strong>When you're stuck:</strong> say what you've noticed, try a smaller input, ask which data structure would make the slow step instant, and consider sorting. Silence for two minutes tells the interviewer nothing; a wrong idea said aloud often earns a hint.</p><p>There's a list of problems with tick boxes and a hidden hint for each in <a href="#practice-problems-by-pattern">practice problems by pattern</a>.</p><h4>Interview question</h4><div class="qa">
+<p><strong>When you're stuck:</strong> say what you've noticed, try a smaller input, ask which data structure would make the slow step instant, and consider sorting. Silence for two minutes tells the interviewer nothing; a wrong idea said aloud often earns a hint.</p><p>There's a list of problems with tick boxes and a hidden hint for each in <a href="#practice-problems-by-pattern">practice problems by pattern</a>.</p><h2>Interview question</h2><div class="qa">
 <details><summary>The interviewer says "are you sure that's right?" What do you do?</summary><div>Treat it as information. Trace a small case by hand, out loud, especially boundaries. If you find a bug, name it and fix it. If you don't, explain why you believe it's correct. Changing working code out of nerves is worse than either.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Solve two unseen medium problems in 45 minutes total while talking out loud, recorded. Watch it back for silences and unclear explanations.</p></aside>

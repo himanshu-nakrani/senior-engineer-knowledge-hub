@@ -1,5 +1,6 @@
 title: Linear algebra for ML
 about: Vectors, matrices and SVD, with shapes on everything
+short: Machine learning is mostly multiplying tables of numbers. A vector describes one item, a matrix transforms many at once, and a dot product measures how alike two things are. Write the shape beside everything and most bugs show themselves.
 level: AI
 ---
 <ul>
@@ -11,14 +12,14 @@ level: AI
 <li><strong>Eigenvectors / <abbr title="singular value decomposition">SVD</abbr>:</strong> any matrix factors as <code>UΣVᵀ</code>. Keeping the largest singular values gives the best low-rank approximation. PCA is SVD on centred data.</li>
 <li><strong>Norms:</strong> L2 (length), L1 (sum of absolutes). Used in regularisation and distances.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 X = np.random.randn(100, 768)  # 100 embeddings
 Xn = X / np.linalg.norm(X, axis=1, keepdims=True)
 q = Xn[0]
 scores = Xn @ q                # cosine similarity with every row, shape (100,)
 top5 = np.argsort(-scores)[:5]</code></pre></div>
-<h4>Low rank, seen in numbers</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<h2>Low rank, seen in numbers</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 rng = np.random.default_rng(0)
 W = rng.normal(size=(512, 8)) @ rng.normal(size=(8, 512))     # looks like 262,144 numbers
 W += 0.01 * rng.normal(size=W.shape)                          # plus a little noise
@@ -27,7 +28,7 @@ print(S[:10].round(1))  # 8 large values, then almost nothing
 approx = (U[:, :8] * S[:8]) @ Vt[:8]                          # keep 8 directions
 print(np.linalg.norm(W - approx) / np.linalg.norm(W))         # a tiny relative error
 print(U[:, :8].size + 8 + Vt[:8].size)  # 8,200 numbers instead of 262,144</code></pre></div>
-<p>The matrix is big, but only eight independent directions carry its information. LoRA bets that the <em>change</em> needed to adapt a model is like this: large in shape, small in rank.</p><h4>Interview questions</h4><div class="qa">
+<p>The matrix is big, but only eight independent directions carry its information. LoRA bets that the <em>change</em> needed to adapt a model is like this: large in shape, small in rank.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Why do we normalise embeddings before indexing them?</summary><div>After scaling every vector to length 1, the dot product equals cosine similarity, and ranking by Euclidean distance gives the same order. So the index can use the cheapest operation, and long texts don't win just because their vectors are longer. Skip it only if the model was trained to use length as a signal.</div></details>
 <details><summary>What does it mean if a matrix isn't full rank?</summary><div>Some columns can be built from others, so it squashes part of the input space and can't be undone. In linear regression, duplicated features do this: many coefficient sets fit equally well, and the solution is unstable. Ridge regularisation adds a small amount to the diagonal and makes it solvable again.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Rebuild the cosine search with your own small set of embeddings, and write the shape of every array in a comment before you run it.</p></aside>

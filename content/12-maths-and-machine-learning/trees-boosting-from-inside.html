@@ -1,13 +1,14 @@
 title: Trees and boosting from the inside
 about: How splits are chosen, and what XGBoost adds
+short: A tree splits the data where it separates answers best. Boosting adds many small trees, each correcting what the earlier ones got wrong. Knowing the loop lets you explain every important setting.
 level: AI
 ---
 <p>Gradient boosting is still the first choice for tables, and interviewers for ML roles go well past "it combines trees". Here's how it works, small enough to write yourself.</p>
-<h4>How a tree chooses a split</h4>
+<h2>How a tree chooses a split</h2>
 <p>Sort a feature. Try every boundary between two values. Keep the one after which the two sides are most uniform inside. For regression, "uniform" means low squared error. For classification it's low <strong>Gini</strong>, the chance that two random items in the group have different labels, or low <strong>entropy</strong>. They nearly always choose the same split.</p>
 <p>A small example: 10 items, 5 of each class, has a Gini of 0.5. Split into 4 + 0 and 1 + 5: the left is pure, 0. The right is 1 − (1/6)² − (5/6)² = 0.278. The weighted result is 0.6 × 0.278 = 0.167, so the split gains 0.333.</p>
-<h4>Boosting is a loop of small corrections</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<h2>Boosting is a loop of small corrections</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 
 def best_split(X, r, min_leaf):
     """The feature and threshold that remove the most squared error."""
@@ -47,7 +48,7 @@ def boost(X, y, rounds=100, lr=0.1, depth=3):
         trees.append(tree)
     return lambda Z: base + lr * sum(predict_tree(t, Z) for t in trees)</code></pre></div>
 <p>On a standard test problem this gives the same error as scikit-learn's version with the same settings. For squared error, "what's still wrong" is <code>y − pred</code>. For any other loss, fit the negative gradient instead. That's the "gradient" in the name.</p>
-<h4>What XGBoost and LightGBM add</h4>
+<h2>What XGBoost and LightGBM add</h2>
 <div class="tw"><table><thead><tr><th scope="col">Idea</th><th scope="col">Why</th></tr></thead><tbody>
 <tr><td>Second derivatives</td><td>With G the sum of gradients and H of second derivatives in a leaf, its best value is −G ÷ (H + λ). The same formula scores splits, for any loss</td></tr>
 <tr><td>Penalties λ and γ</td><td>λ shrinks leaf values. A split must gain more than γ to be made</td></tr>
@@ -56,13 +57,13 @@ def boost(X, y, rounds=100, lr=0.1, depth=3):
 <tr><td>Missing values</td><td>Each split learns which side they should go to</td></tr>
 <tr><td>Categories</td><td>CatBoost encodes them using only earlier rows in a random order, which avoids leaking the label</td></tr>
 </tbody></table></div>
-<h4>Explaining a prediction</h4>
+<h2>Explaining a prediction</h2>
 <ul>
 <li><strong>Built-in importance</strong> favours features with many distinct values. Don't rely on it alone.</li>
 <li><strong>Permutation importance:</strong> shuffle one column in the validation data and see how much the score drops. Honest, but two correlated features cover for each other and both look useless.</li>
 <li><strong>SHAP</strong> splits one prediction among its features fairly. Good for "why was this customer declined?" It explains the model, not the world.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Why do trees do so well on tables, when neural networks win on images and text?</summary><div>Columns in a table have different units and meanings, sudden jumps, and some are useless. Trees handle all of that: they don't care about scale, they split at a jump, and they ignore columns that don't help. Images and text have a structure of neighbouring, similar parts that networks are built to use. On very large tables, or when mixing tables with text, networks become competitive.</div></details>
 <details><summary>Can gradient boosting predict values outside the range it was trained on?</summary><div>No. Every leaf is an average of training values, so predictions level off at the edges. If sales grow every month, a tree model will predict too low for next year. Predict the change or the ratio to last year instead, or remove the trend with a simple model first.</div></details>
 </div>

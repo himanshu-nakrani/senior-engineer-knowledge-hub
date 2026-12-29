@@ -1,34 +1,35 @@
 title: Indexes and query plans
 about: Read EXPLAIN, and pick the index that helps
+short: An index is a sorted copy of some columns that lets the database skip most rows. It speeds up reads and slows down writes. Add one for a query you've measured, and check with EXPLAIN that it's used.
 level: Core
 ---
-<p>An index is a separate sorted structure (usually a B+ tree) that maps column values to rows, so lookups are O(log n) instead of a full scan. Each index speeds reads and slows writes and uses space.</p>
+<p>An index is a separate sorted structure (usually a B+ tree) that maps column values to rows. Lookups become O(log n) instead of a full scan. Each index speeds reads and slows writes and uses space.</p>
 <ul>
 <li><strong>Composite index</strong> on <code>(user_id, created_at)</code> serves <code>WHERE user_id = ?</code> and <code>WHERE user_id = ? AND created_at &gt; ?</code> and <code>ORDER BY created_at</code> for one user, but not <code>WHERE created_at &gt; ?</code> alone. This is the <strong>leftmost prefix rule</strong>. Put equality columns first, then range columns.</li>
 <li><strong>Covering index:</strong> includes every column the query needs, so the table isn't touched ("index-only scan").</li>
 <li><strong>Partial index:</strong> <code>CREATE INDEX ... WHERE status = 'PENDING'</code>, small and fast for hot subsets.</li>
-<li>Indexes are ignored when you wrap the column in a function (<code>WHERE LOWER(email) = ?</code>) unless you index the expression, or when a leading wildcard is used (<code>LIKE '%abc'</code>).</li>
+<li>Two things make the database ignore an index. One is wrapping the column in a function, as in <code>WHERE LOWER(email) = ?</code>, unless you index that expression. The other is a leading wildcard, as in <code>LIKE '%abc'</code>.</li>
 <li>Low-selectivity columns (a boolean) rarely benefit alone.</li>
 </ul>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>EXPLAIN ANALYZE
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>EXPLAIN ANALYZE
 SELECT * FROM orders WHERE user_id = 42 ORDER BY created_at DESC LIMIT 10;
 -- Bad:  Seq Scan on orders  (rows=5,000,000)  then Sort
 -- Good: Index Scan using idx_orders_user_created on orders (rows=10)</code></pre></div>
 <p><strong>The N+1 problem:</strong> loading 100 posts then running one query per post for its author makes 101 queries. Fix with a join or a single <code>WHERE id IN (...)</code> batch (ORMs call this eager loading).</p>
-<h4>How the planner joins two tables</h4>
+<h2>How the planner joins two tables</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Join</th><th scope="col">How it works</th><th scope="col">Good when</th><th scope="col">Bad sign</th></tr></thead><tbody>
 <tr><td>Nested loop</td><td data-l="How it works">For each outer row, look up matches</td><td data-l="Good when">Few outer rows and an index on the inner side</td><td data-l="Bad sign">Millions of loops because the row estimate was wrong</td></tr>
 <tr><td>Hash join</td><td data-l="How it works">Build a hash table from the smaller side, scan the larger</td><td data-l="Good when">Large, unsorted inputs joined on equality</td><td data-l="Bad sign">Hash spills to disk ("Batches: 32")</td></tr>
 <tr><td>Merge join</td><td data-l="How it works">Walk two sorted inputs together</td><td data-l="Good when">Both sides already sorted by an index</td><td data-l="Bad sign">Big sorts just to feed it</td></tr>
 </tbody></table></div>
 <p><strong>Read a plan from the inside out</strong> and compare estimated rows with actual rows at each step. The first place they differ by 100 times is usually the cause; everything above it was planned on a false number.</p>
-<h4>Beyond the B-tree</h4>
+<h2>Beyond the B-tree</h2>
 <ul>
 <li><strong><abbr title="generalised inverted index">GIN</abbr>:</strong> many keys per row, for <abbr title="Postgres's binary JSON type">JSONB</abbr>, arrays and full-text search.</li>
 <li><strong><abbr title="generalised search tree">GiST</abbr>:</strong> overlaps and nearest neighbours, for ranges and geometry.</li>
 <li><strong><abbr title="block range index">BRIN</abbr>:</strong> tiny summaries per block range, for huge tables whose rows arrive in time order.</li>
 </ul>
-<p>The leftmost-prefix rule has softened a little. Since version 18, Postgres can use a "skip scan" on a multicolumn index when the leading column is missing from the query and has few distinct values. Don't design around it, but don't be surprised by it in a plan.</p><h4>Interview questions</h4><div class="qa">
+<p>The leftmost-prefix rule has softened a little. Since version 18, Postgres can use a "skip scan" on a multicolumn index. It helps when the query leaves out the leading column and that column has few distinct values. Don't design around it, but don't be surprised by it in a plan.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>A query got slow as the table grew. How do you fix it?</summary><div>Run EXPLAIN ANALYZE. Look for sequential scans, big sorts, nested loops over many rows, and estimate errors (stale statistics: run ANALYZE). Add or adjust an index matching the WHERE and ORDER BY, rewrite the query, paginate with keysets, or cache. Verify with the plan again and measure.</div></details>
 <details><summary>Postgres ignores your new index. Why might that be right?</summary><div>If the query matches a large share of the table, reading everything in order is cheaper than jumping around it. The planner also skips an index if the types don't match, the column is wrapped in a function, or statistics are stale. Test with <code>EXPLAIN</code>; if the plan is truly wrong, run ANALYZE or raise the statistics target before reaching for hints.</div></details>
 <details><summary>Random UUIDs as primary keys: what's the cost?</summary><div>Inserts land all over the index, so nearly every one touches a different page. The cache works less well and the index grows larger. Time-ordered UUIDs (version 7, built into Postgres 18 as <code>uuidv7()</code>) go at the end like a counter and can still be generated anywhere. They do reveal roughly when a row was created.</div></details>

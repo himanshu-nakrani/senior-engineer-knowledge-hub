@@ -1,10 +1,11 @@
 title: ML theory: quick-fire questions
 about: Eighteen short answers to say aloud
+short: Many ML loops open with quick questions. Give one clear sentence, then one that shows you've used the idea. Cover the answers and say yours aloud, in about 30 seconds each.
 level: AI
 asked: Classical ML came up in 18 of 59 AI interview reports
 ---
 <p>Many ML loops open with twenty minutes of short questions. They want one clear sentence, then one that shows you've used it. Cover the answers and say yours aloud. Aim for 30 seconds each.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Explain bias and variance without using the words.</summary><div>A model can be wrong because it's too simple to follow the pattern, or because it follows the noise in the data it happened to see. If training and validation errors are both high, it's the first. If training is good and validation is bad, it's the second.</div></details>
 <details><summary>L1 or L2 regularisation?</summary><div>L1 pushes weights exactly to zero, so it selects features. L2 shrinks all of them smoothly and copes better with correlated features. With L1, one of two correlated features is dropped almost at random.</div></details>
 <details><summary>Why do we use cross-entropy for classification and not squared error?</summary><div>Because it follows from maximum likelihood for class labels, and because of its gradient. With a sigmoid or softmax, a confident wrong answer gets a large correction. With squared error the correction almost vanishes there, exactly when it's needed most.</div></details>

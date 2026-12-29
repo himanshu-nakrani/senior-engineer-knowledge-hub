@@ -1,11 +1,12 @@
 title: Long-running agents
 about: Survive a crash at step 21
+short: A task that takes forty minutes will be interrupted sometimes. Save each finished step so you can carry on from there. Make steps safe to repeat, and set limits on time, money and number of steps.
 level: AI
 ---
 <p>A chat reply takes seconds, and if it fails the user asks again. An agent that reads 300 contracts takes forty minutes, costs real money, and will at some point be interrupted: a deployment, a rate limit, a crash. This is a distributed systems problem more than an AI one.</p>
-<h4>The central idea: write down every finished step</h4>
+<h2>The central idea: write down every finished step</h2>
 <p>Run the job as a list of steps and save each result before starting the next. After a crash, run the same code from the top. Finished steps return their saved result at once, and work continues from the first one that isn't there.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import json, sqlite3
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import json, sqlite3
 
 class Run:
     """Remembers finished steps, so a crashed run can start again from the top."""
@@ -29,13 +30,14 @@ class Run:
                             (self.id, self.n, name, json.dumps(result)))
         return result</code></pre></div>
 <p>Used like this, a crash in the third step repeats neither the search nor the email:</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def job(run):
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def job(run):
     papers = run.step("search", search, "churn in telecoms")
     run.step("email", send_email, f"Found {len(papers)} papers, starting now")
     return run.step("summarise", summarise, papers)</code></pre></div>
-<h4>The gap you can't close, and what to do about it</h4>
-<p>The process can die after the email is sent and before the row is saved. On the next run that step happens again. You can't make the two atomic, so make the repeat harmless: send the same <strong>idempotency key</strong> every time, and let the receiver ignore the second one. If the receiver doesn't support keys, check first ("was this already sent?"), or have a person confirm.</p>
-<h4>What else it needs</h4>
+<h2>The gap you can't close, and what to do about it</h2>
+<p>The process can die after the email is sent and before the row is saved. On the next run that step happens again.</p>
+<p>You can't make the two atomic, so make the repeat harmless: send the same <strong>idempotency key</strong> every time, and let the receiver ignore the second one. If the receiver doesn't support keys, check first ("was this already sent?"), or have a person confirm.</p>
+<h2>What else it needs</h2>
 <div class="tw"><table><thead><tr><th scope="col">Problem</th><th scope="col">Answer</th></tr></thead><tbody>
 <tr><td>Two workers pick up the same run</td><td>A lease with an expiry, and a <a href="#consensus-leader-election-locks">fencing token</a> on writes</td></tr>
 <tr><td>It waits a day for someone's approval</td><td>Save the state and stop the process. The approval starts it again. Don't keep a worker waiting</td></tr>
@@ -47,14 +49,14 @@ class Run:
 </tbody></table></div>
 <p>Model calls aren't repeatable: ask twice and you get two answers. That's why you save the answer rather than recompute it. Otherwise step 9 could be built on a plan that no longer exists.</p>
 <p>Workflow engines such as Temporal and DBOS, and LangGraph's checkpointers, do this for you. Use one in production. In an interview, explain the idea first and the product second.</p>
-<h4>Evaluating a whole run</h4>
+<h2>Evaluating a whole run</h2>
 <ul>
 <li><strong>The result:</strong> is the report right and complete against a case a person has done?</li>
 <li><strong>The citations:</strong> does each claim follow from the passage it points to? Check claims one at a time.</li>
 <li><strong>The path:</strong> steps, cost, time, repeated calls, and how often a person had to step in.</li>
 <li><strong>Recovery:</strong> stop the run after every single step, resume it, and compare the result and the side effects.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>An agent reviews hundreds of legal documents and dies at step 21. Design it so that's fine.</summary><div>Save each step's result under a run ID and step number, so resuming skips the first twenty. Give every outside action an idempotency key made from those two values. Process documents independently and store a structured note with passage references for each, so one failure costs one document. A lease makes sure only one worker continues the run. Budgets stop it from running forever. The user sees partial results, clearly marked as partial. Then test it by killing it on purpose at every step.</div></details>
 <details><summary>Why not simply retry the whole job?</summary><div>Cost and correctness. You'd pay for twenty steps again, and you'd repeat their side effects. The model may also choose a different plan the second time, so half the outputs would come from one plan and half from another. Restarting is fine when a job is short, cheap, and changes nothing outside itself. Many are, so check before you build anything clever.</div></details>
 </div>

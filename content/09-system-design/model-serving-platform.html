@@ -1,10 +1,11 @@
 title: Model serving platform
 about: GPUs, batching, 200 variants and fair queues
+short: GPUs are expensive, so keep them full without making anyone wait. Batch requests together, share one base model between many small variants, and put chats ahead of batch work. Scale early, because new machines take minutes to start.
 level: AI
 ---
 <p><strong>Requirements:</strong> your company runs open models on its own GPUs for many teams. 500 requests a second at peak, 1,500 tokens in and 250 out on average. Chat needs the first token within 500 ms. Batch jobs only need to finish by morning. There's one base model and 200 fine-tuned variants.</p>
 <p><strong>Estimates:</strong> that's 750,000 input and 125,000 output tokens a second. Suppose a load test shows one GPU giving 2,500 output tokens a second within the time limit, with that amount of input. Then you need 50, plus 30% room: 65. Your own test replaces that number; everything else follows from it.</p>
-<h4>Path of a request</h4>
+<h2>Path of a request</h2>
 <ol>
 <li><strong>Entrance:</strong> who is it, how many tokens may they use, is it chat or batch?</li>
 <li><strong>Admission:</strong> estimate the cost. If the queue is already longer than the time limit allows, refuse now with "try again in 5 s". Accepting and timing out wastes a GPU's work.</li>
@@ -12,16 +13,17 @@ level: AI
 <li><strong>Engine:</strong> continuous batching. New requests join between steps, finished ones leave. See <a href="#serving-models-making-inference">serving models</a>.</li>
 <li><strong>Streaming back.</strong> If the user closes the page, stop generating at once. Otherwise you pay for text nobody reads.</li>
 </ol>
-<h4>200 variants without 200 sets of GPUs</h4>
+<h2>200 variants without 200 sets of GPUs</h2>
 <p>If the variants are <abbr title="low-rank adaptation">LoRA</abbr> adapters, each is a small file on top of the same base model. One server keeps the base in memory and loads adapters as needed, mixing them in one batch. If they're full copies, only the busy ones get their own machines, and you'd have a serious talk about retraining them as adapters.</p>
-<h4>Fairness and priority</h4>
+<h2>Fairness and priority</h2>
 <ul>
 <li>Chat goes before batch. Batch fills the gaps, can be paused, and keeps the GPUs busy at night.</li>
 <li>Share by <strong>tokens</strong>, not requests. One 100,000-token prompt blocks everybody else, so process long prompts in pieces or on separate machines.</li>
 </ul>
-<h4>Growing and failing</h4>
-<p>A new machine needs minutes to start and load many gigabytes, so reacting to load is too late. Scale on queue length and on the time of day, and keep a few warm. When a GPU fails, its running requests are lost; restart those that haven't sent a token yet, and send an error for the others. New model versions go to 1% of traffic first, compared on evals as well as on speed.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Growing and failing</h2>
+<p>A new machine needs minutes to start and load many gigabytes, so reacting to load is too late. Scale on queue length and on the time of day, and keep a few warm.</p>
+<p>When a GPU fails, its running requests are lost; restart those that haven't sent a token yet, and send an error for the others. New model versions go to 1% of traffic first, compared on evals as well as on speed.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>First-token time doubled and nothing was deployed. Where do you look?</summary><div>Split it into waiting and processing. If waiting grew, there's more load or fewer healthy machines. If processing grew, prompts got longer, or the cache stopped helping: check the hit rate. A team that put the current time at the top of its system prompt makes every prompt unique. That one line can double the cost.</div></details>
 <details><summary>When does running your own models make sense?</summary><div>When the load is high and steady enough to keep GPUs busy, when data can't leave, or when you need a model nobody offers. Compare the cost per million tokens at your <em>real</em> utilisation, including people on call. At 20% use, a provider is nearly always cheaper.</div></details>
 </div>

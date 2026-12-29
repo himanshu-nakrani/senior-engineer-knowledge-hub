@@ -1,5 +1,6 @@
 title: SOLID with examples
 about: Five principles, shown in code
+short: SOLID is five rules of thumb for classes that are easy to change. The most useful are giving a class one job and depending on interfaces. Apply them where change is likely, not everywhere.
 level: Core
 ---
 <ul>
@@ -9,7 +10,7 @@ level: Core
 <li><strong>I, interface segregation:</strong> many small interfaces beat one fat one. A printer-only device shouldn't implement <code>fax()</code>.</li>
 <li><strong>D, dependency inversion:</strong> depend on abstractions. Business logic takes a <code>Repository</code> interface, not a concrete Postgres class, so you can test with a fake and swap storage.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from abc import ABC, abstractmethod
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from abc import ABC, abstractmethod
 
 class PaymentMethod(ABC):
     @abstractmethod
@@ -32,7 +33,7 @@ class Checkout:
 <li><strong>YAGNI</strong> (you aren't going to need it): don't build for a future you're imagining.</li>
 <li><strong>Deep modules:</strong> aim for a simple interface that hides a lot of work.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Can following SOLID make code worse?</summary><div>Yes. Applied everywhere, it gives you an interface for every class, factories that build factories, and a simple flow spread over fifteen files. The principles answer a specific pain: this code changes often and each change breaks something else. If a class has one implementation and no test needs a fake, a plain class is better.</div></details>
 <details><summary>What's the difference between dependency inversion and dependency injection?</summary><div>Inversion is the design rule: high-level code depends on an interface it owns, and the detail implements it. Injection is a technique: pass collaborators in rather than creating them inside. You can inject a concrete class and still not have inverted anything.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Add a <code>Wallet</code> payment method to the example without editing <code>Checkout</code>, then name the principle that made it possible.</p></aside>

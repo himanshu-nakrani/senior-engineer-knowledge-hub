@@ -1,8 +1,10 @@
 title: Transactions, isolation and locking
 about: Which anomalies each level allows, and how to stop them
+short: A transaction makes several changes succeed or fail together. The isolation level decides what transactions running at the same time can see. Know your database's default, and lock the row or use a version number before you update it.
 level: Core to senior
 ---
-<p><strong>ACID:</strong> Atomicity (all or nothing), Consistency (constraints hold), Isolation (concurrent transactions don't see each other's half-done work), Durability (committed data survives a crash, via the write-ahead log).</p>
+<p><strong>ACID:</strong> a transaction makes four promises.</p>
+<ul><li><strong>Atomicity:</strong> all of the changes happen, or none.</li><li><strong>Consistency:</strong> your constraints still hold afterwards.</li><li><strong>Isolation:</strong> transactions running together don't see each other's half-done work.</li><li><strong>Durability:</strong> committed data survives a crash, thanks to the write-ahead log.</li></ul>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Isolation level</th><th scope="col">Prevents</th><th scope="col">Still allows</th></tr></thead><tbody>
 <tr><td>Read uncommitted</td><td data-l="Prevents">—</td><td data-l="Still allows">Dirty reads</td></tr>
 <tr><td>Read committed (Postgres default)</td><td data-l="Prevents">Dirty reads</td><td data-l="Still allows">Non-repeatable reads, phantoms, lost updates</td></tr>
@@ -14,14 +16,15 @@ level: Core to senior
 <li><strong>Write skew:</strong> two doctors each check "at least one other doctor is on call" and both go off call. Only serializable isolation or explicit locking prevents it.</li>
 <li><strong><abbr title="multi-version concurrency control">MVCC</abbr>:</strong> Postgres and MySQL keep multiple versions of rows so readers don't block writers. Old versions are cleaned up later (VACUUM in Postgres).</li>
 </ul>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>-- Optimistic concurrency with a version column
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>-- Optimistic concurrency with a version column
 UPDATE products SET stock = stock - 1, version = version + 1
 WHERE id = 7 AND version = 12 AND stock &gt; 0;
 -- 0 rows updated means someone else changed it: re-read and retry</code></pre></div>
-<h4>Deadlocks in the database</h4>
-<p>Transaction 1 locks account A then wants B. Transaction 2 locked B and wants A. The database notices, kills one and returns an error. Always touch rows in the same order (<code>ORDER BY id</code> in your <code>SELECT ... FOR UPDATE</code>), keep transactions short, and retry the one that was killed. A few deadlocks under load are normal; code that can't retry them is the bug.</p>
-<h4>How Postgres does serializable</h4>
-<p>It doesn't lock everything. It runs transactions on snapshots, tracks which ones read data that others wrote, and aborts one when the pattern could produce a result no serial order would. You pay in retries, not waiting. So any code using serializable needs a retry loop around the <em>whole</em> transaction, including the reads that led to its decision.</p><h4>Interview questions</h4><div class="qa">
+<h2>Deadlocks in the database</h2>
+<p>Transaction 1 locks account A then wants B. Transaction 2 locked B and wants A. The database notices, kills one and returns an error.</p>
+<p>Always touch rows in the same order (<code>ORDER BY id</code> in your <code>SELECT ... FOR UPDATE</code>), keep transactions short, and retry the one that was killed. A few deadlocks under load are normal; code that can't retry them is the bug.</p>
+<h2>How Postgres does serializable</h2>
+<p>It doesn't lock everything. It runs transactions on snapshots and tracks which ones read data that others wrote. When the pattern could give a result that no serial order would, it aborts one. You pay in retries, not waiting. So any code using serializable needs a retry loop around the <em>whole</em> transaction, including the reads that led to its decision.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>How do you prevent two people booking the same seat?</summary><div>A unique constraint on (show_id, seat_id) in the bookings table is the final guarantee. For holds, use a conditional update (<code>UPDATE seats SET held_by = ?, held_until = now() + interval '10 minutes' WHERE id = ? AND (held_by IS NULL OR held_until &lt; now())</code>) and check rows affected. Redis locks with expiry can reduce contention, but the database constraint is the source of truth.</div></details>
 <details><summary>Why shouldn't you call another service inside a transaction?</summary><div>Your locks are held for as long as the call takes, and your connection is tied up. If the service hangs for 30 seconds, everyone needing those rows waits 30 seconds. And if you then roll back, the outside effect has already happened. Commit your intent first, call, then record the result.</div></details>
 <details><summary>Transfer money between two accounts. Write the safe version.</summary><div>In one transaction, lock both rows in ID order, check the balance, then update both and insert two ledger rows. Or skip the explicit lock: <code>UPDATE accounts SET bal = bal - 100 WHERE id = 1 AND bal &gt;= 100</code>, and roll back if it changed no rows. A <code>CHECK (bal &gt;= 0)</code> constraint is a last line of defence.</div></details>

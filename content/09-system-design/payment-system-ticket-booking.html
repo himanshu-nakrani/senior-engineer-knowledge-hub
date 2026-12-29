@@ -1,17 +1,18 @@
 title: Payments and ticket booking
 about: Ledgers, idempotency, and the last seat
+short: With money and seats, being right matters more than being fast. Give every payment a key so that a retry can't charge twice, and record money in a ledger that always adds up. Hold a seat for a few minutes while someone pays.
 level: Senior
 ---
-<h4>Payment system</h4>
+<h2>Payment system</h2>
 <p>Correctness beats speed. Losing or duplicating money is not acceptable.</p>
 <ul>
 <li><strong>Idempotency key</strong> on every payment request; stored with a unique constraint.</li>
 <li><strong>Double-entry ledger:</strong> every money movement writes two rows that sum to zero (debit customer, credit merchant). Balances are derived from the ledger, never edited directly. Append-only, auditable.</li>
 <li><strong>Payment state machine:</strong> CREATED → AUTHORISED → CAPTURED → SETTLED, with FAILED and REFUNDED branches.</li>
-<li><strong>External providers</strong> (Razorpay, Stripe, card networks) are slow and sometimes give unknown results. Retry with the same idempotency key, receive results through webhooks (verify signatures), and run a <strong>reconciliation job</strong> that compares your records with the provider's daily report.</li>
+<li><strong>External providers</strong> (Razorpay, Stripe, card networks) are slow and sometimes give unknown results. Retry with the same idempotency key. Receive results through webhooks, and verify their signatures. Run a <strong>reconciliation job</strong> that compares your records with the provider's daily report.</li>
 <li>Strong consistency: a relational database with serializable or carefully locked transactions.</li>
 </ul>
-<h4>Ticket booking (BookMyShow-style)</h4>
+<h2>Ticket booking (BookMyShow-style)</h2>
 <ul>
 <li>Seat map per show. Booking has two phases: <strong>hold</strong> seats for ~10 minutes, then <strong>confirm</strong> after payment.</li>
 <li>Hold with a conditional update or a row lock: only succeeds if the seat is free or the previous hold expired.</li>
@@ -19,8 +20,8 @@ level: Senior
 <li>For flash sales (a big concert), put a <strong>virtual waiting room</strong> in front: a queue admits users at the rate the system can handle.</li>
 <li>Expired holds are released by a background job or checked lazily.</li>
 </ul>
-<h4>A ledger you can defend</h4>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>CREATE TABLE entries (
+<h2>A ledger you can defend</h2>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>CREATE TABLE entries (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   transfer_id uuid   NOT NULL,
   account_id  bigint NOT NULL,
@@ -35,7 +36,7 @@ INSERT INTO entries (transfer_id, account_id, amount) VALUES
 
 -- Runs every few minutes. Any row it returns is an incident.
 SELECT transfer_id, SUM(amount) FROM entries GROUP BY transfer_id HAVING SUM(amount) &lt;&gt; 0;</code></pre></div>
-<p>Rows are never updated or deleted. A mistake is fixed by adding a reversing entry, so the history always explains the balance.</p><h4>Interview questions</h4><div class="qa">
+<p>Rows are never updated or deleted. A mistake is fixed by adding a reversing entry, so the history always explains the balance.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>The payment provider's webhook says "paid" but your record says "failed". Which is right?</summary><div>Neither yet. Ask the provider's API for the current state, using your reference. Webhooks can be late, repeated or out of order, so your state machine should allow "failed" to become "paid" with an audit entry. Then decide by policy whether to fulfil or refund. Daily reconciliation catches the cases where no webhook ever came.</div></details>
 <details><summary>50,000 people want 2,000 seats at 10:00 sharp. What does the design look like?</summary><div>A waiting room first: everyone gets a random place in the queue at 10:00, so refreshing doesn't help. Let people through at the rate checkout can handle. Behind it, a short hold with a conditional update, one purchase per account, and a unique constraint as the final guard. Show honest status, because uncertainty is what makes people hammer the page.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>The provider times out during a charge. Walk through what you store, what the user sees, and how the state gets resolved.</p></aside>

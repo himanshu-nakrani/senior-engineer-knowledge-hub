@@ -1,26 +1,27 @@
 title: File sync
 about: Chunks, versions and conflicts between devices
+short: Cut files into chunks and name each chunk by its content. Then only changed chunks are uploaded, and identical ones are stored once. If two people edit offline, keep both versions rather than lose one.
 level: Senior
 ---
 <p><strong>Requirements:</strong> files on a laptop appear on a phone and are shared with a team. Editing one paragraph of a 1 GB file must not upload 1 GB. Works offline. Never loses anything. 50 million users with 10 GB each: 500 PB.</p>
-<h4>Split the file, not the problem</h4>
+<h2>Split the file, not the problem</h2>
 <ol>
 <li>Cut each file into chunks of about 4 MB, and name each chunk by the hash of its content.</li>
 <li>A file is then a list of hashes. Changing one paragraph changes one chunk.</li>
 <li>Before uploading, the client asks "which of these do you not have?" and sends only those.</li>
 </ol>
 <p><strong>The catch:</strong> with fixed cuts, inserting one byte at the start moves every boundary and changes every chunk. So choose the boundaries from the content: cut wherever a <a href="#prefix-sums-hashing">rolling hash</a> of the last few bytes ends in, say, 22 zeros. After an insertion, the cuts settle again at once.</p>
-<h4>Two very different stores</h4>
+<h2>Two very different stores</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">Content</th><th scope="col">Information about files</th></tr></thead><tbody>
 <tr><td>What</td><td data-l="Content">Chunks that never change</td><td data-l="Information about files">Names, folders, versions, sharing</td></tr>
 <tr><td>Where</td><td data-l="Content">Object storage</td><td data-l="Information about files">A relational database, split by workspace</td></tr>
 <tr><td>Needs</td><td data-l="Content">Cheap and durable</td><td data-l="Information about files">Transactions: moving a folder is all or nothing</td></tr>
 </tbody></table></div>
-<h4>Keeping devices up to date</h4>
-<p>Each workspace has a log of changes, numbered 1, 2, 3… A device remembers the last number it saw and asks "what's new after 8,142?" It keeps one connection open that only says "something changed". Missing that message is harmless, because the number tells the truth.</p>
-<h4>Conflicts</h4>
+<h2>Keeping devices up to date</h2>
+<p>Each workspace has a numbered log of changes: 1, 2, 3 and so on. A device remembers the last number it saw and asks "what's new after 8,142?" It keeps one connection open that only says "something changed". Missing that message is harmless, because the number tells the truth.</p>
+<h2>Conflicts</h2>
 <p>An upload says which version it was based on. If the server has a newer one, there's a conflict. For files, don't merge: keep both, and name the second "(Asha's copy)". It's ugly, and nobody loses work.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Two users upload the same film. Do you store it once?</summary><div>Within one user or team, yes. Across all users, it saves space but leaks: if the server says "I already have that chunk", someone learns that the file exists somewhere. Either share only within a workspace, or always accept the upload and drop the duplicate silently.</div></details>
 <details><summary>A user deletes a folder with 100,000 files by accident. How do you design for that?</summary><div>Deleting marks one row, the folder, with a time. Its content disappears from view and can come back with one update. Chunks are only removed after 30 days, by a job that checks no file version still uses them. That check must handle an upload happening at the same moment, so wait a day between "unused" and "gone".</div></details>
 </div>

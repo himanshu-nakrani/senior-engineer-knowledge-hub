@@ -1,5 +1,6 @@
 title: Memory for agents
 about: What to keep, where, and when to forget
+short: A model only knows what you put in front of it. Keep recent messages, a summary of older ones, and a few facts you look up when needed. Decide as carefully what to forget, and let people see and delete it.
 level: AI
 ---
 <p>Models are stateless: anything they "remember" is what you put back into the context. Designing memory is deciding what to keep, where, and when to bring it back.</p>
@@ -10,7 +11,7 @@ level: AI
 <tr><td>Episodic memory</td><td data-l="What it holds">What happened in past sessions or tasks</td><td data-l="How">Logged summaries with embeddings; search when relevant</td></tr>
 <tr><td>Scratchpad files</td><td data-l="What it holds">Plans and notes for long-running agents</td><td data-l="How">A file the agent reads and updates each step, so work survives context limits</td></tr>
 </tbody></table></div>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>async def build_context(user, convo, query, budget_tokens=12_000):
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>async def build_context(user, convo, query, budget_tokens=12_000):
     facts = memory_store.search(user.id, query, k=8)          # long-term, relevant only
     if tokens(convo.messages) &gt; budget_tokens * 0.6:
         convo.summary = await summarise(convo.summary, convo.messages[:-6])
@@ -20,7 +21,7 @@ level: AI
     if convo.summary:
         system += f"\n&lt;earlier_conversation&gt;\n{convo.summary}\n&lt;/earlier_conversation&gt;"
     return system, convo.messages + [{"role": "user", "content": query}]</code></pre></div>
-<h4>Hard parts</h4>
+<h2>Hard parts</h2>
 <ul>
 <li><strong>What's worth saving:</strong> stable preferences and decisions, not every passing remark. Let users see, correct and delete what's remembered.</li>
 <li><strong>Staleness:</strong> date every fact; newer facts override older ones; expire time-bound facts.</li>
@@ -28,6 +29,6 @@ level: AI
 <li><strong>Privacy:</strong> sensitive categories (health, finances) need explicit consent and tight access.</li>
 <li><strong>Evaluate memory</strong> with multi-session test scripts: does session 3 correctly use what was said in session 1, and correctly forget what the user deleted?</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>How do you stop an agent's memory from going wrong over time?</summary><div>Save few things, with a date and a source. When a new fact contradicts an old one, replace it instead of keeping both. Don't save what the model concluded, only what the user said or what a system confirmed. Let people see and edit it. And test that the agent works well with memory switched off, so you know what memory really adds.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Write a three-session script in which the user states a preference, changes it, then asks to forget it. Show your memory passes all three.</p></aside>

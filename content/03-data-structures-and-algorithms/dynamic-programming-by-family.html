@@ -1,5 +1,6 @@
 title: Dynamic programming by family
 about: Six families that cover nearly every DP problem
+short: Nearly every DP problem belongs to one of six families, such as knapsack, intervals or trees. Learn one of each well. A new problem is then usually a small change to one you know.
 level: Core to senior
 ---
 <p><abbr title="dynamic programming">DP</abbr> feels endless until you notice that most problems belong to one of six families. Learn one member of each family well, and the others are small changes. The method for finding a state is in <a href="#dynamic-programming">the main lesson</a>.</p>
@@ -11,8 +12,8 @@ level: Core to senior
 <tr><td>State machine or bitmask</td><td data-l="The state">Which mode you're in, or which items are used</td><td data-l="Examples">Stock trading, assignment, travelling salesman</td></tr>
 <tr><td>Trees</td><td data-l="The state">A few numbers returned from each subtree</td><td data-l="Examples">House robber III, maximum path sum, tree cameras</td></tr>
 </tbody></table></div>
-<h4>Knapsack: the direction of one loop</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def knapsack(weights, values, cap):                   # each item at most once
+<h2>Knapsack: the direction of one loop</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def knapsack(weights, values, cap):                   # each item at most once
     best = [0] * (cap + 1)
     for w, v in zip(weights, values):
         # downwards: best[c - w] is still "without this item"
@@ -27,8 +28,8 @@ def coin_ways(coins, amount):                         # each coin any number of 
             ways[a] += ways[a - coin]
     return ways[amount]</code></pre></div>
 <p>Going down means each item is used at most once. Going up allows it again and again. That one detail separates "partition equal subset sum" from "coin change". And putting the coins in the outer loop counts sets of coins; putting the amount outside counts orders, so 1+2 and 2+1 become different.</p>
-<h4>Intervals: ask what happens last</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def max_coins(nums):                    # burst balloons
+<h2>Intervals: ask what happens last</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def max_coins(nums):                    # burst balloons
     a = [1, *nums, 1]
     n = len(a)
     best = [[0] * n for _ in range(n)]  # best[l][r]: everything strictly between burst
@@ -39,8 +40,8 @@ def coin_ways(coins, amount):                         # each coin any number of 
                              for m in range(l + 1, r))
     return best[0][n - 1]</code></pre></div>
 <p>If you ask which balloon bursts first, the two sides depend on each other. Ask which bursts <strong>last</strong>, and they don't. When a DP seems impossible because the parts interact, try choosing the last step.</p>
-<h4>States with names, and states made of bits</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def max_profit_cooldown(prices):       # one share, one day's rest after selling
+<h2>States with names, and states made of bits</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def max_profit_cooldown(prices):       # one share, one day's rest after selling
     hold, sold, free = float("-inf"), 0, 0
     for p in prices:
         hold, sold, free = max(hold, free - p), hold + p, max(free, sold)
@@ -59,15 +60,15 @@ def cheapest_assignment(cost):         # n people, n jobs, one each; n up to abo
                     best[new] = min(best[new], best[mask] + cost[person][job])
     return best[-1]</code></pre></div>
 <p>In the first one, each day ends in one of three modes and each mode knows where it could have come from. Draw the arrows and the code writes itself. In the second, a set of up to about 20 things fits in one integer, one bit each.</p>
-<h4>Trees: return more than one number</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def rob_tree(root):  # no two neighbours in a tree
+<h2>Trees: return more than one number</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def rob_tree(root):  # no two neighbours in a tree
     def walk(node):  # -&gt; (best without this node, best with it)
         if not node:
             return 0, 0
         l, r = walk(node.left), walk(node.right)
         return max(l) + max(r), node.val + l[0] + r[0]
     return max(walk(root))</code></pre></div>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>How do you get the actual choice, not just the best value?</summary><div>Keep the whole table and walk back from the final state. At each step, see which earlier state explains the value, and record that choice. If you compressed the table to one row you've lost the information, so either keep a separate table of decisions or say that you're trading memory for it.</div></details>
 <details><summary>Top-down with a cache, or bottom-up with a table?</summary><div>Top-down is quicker to write and only visits states you need. It can hit the recursion limit and is slower by a constant. Bottom-up lets you shrink memory and is easy to time. In an interview, write whichever you'd get right first, usually top-down, and offer the other.</div></details>
 </div>

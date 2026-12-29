@@ -1,27 +1,30 @@
 title: Stack, heap and garbage collection
 about: Where objects live, and why a service pauses or leaks
+short: Function calls live on the stack and clean up after themselves. Longer-lived objects live on the heap, where a garbage collector removes what nothing points to. Memory still leaks if you keep pointing at things you no longer need.
 level: Core to senior
 ---
-<aside class="note like"><p class="lab">Think of it like this</p><p>The stack is a pile of plates: each function call adds a plate, and returning removes it, so cleanup is automatic and instant. The heap is a warehouse: you can store anything for as long as you like, but someone has to find and clear out what nobody uses any more. That someone is you in C, and the garbage collector in Python, Java or Go.</p></aside>
-<h4>Stack vs heap</h4>
+<aside class="note like"><p class="lab">Think of it like this</p><p>The stack is a pile of plates: each function call adds a plate, and returning removes it, so cleanup is automatic and instant. </p>
+<p>The heap is a warehouse. You can store anything for as long as you like, but someone has to clear out what nobody uses any more. That someone is you in C, and the garbage collector in Python, Java or Go.</p></aside>
+<h2>Stack vs heap</h2>
 <ul>
 <li><strong>Stack:</strong> local variables and return addresses for each call. Allocation is just moving a pointer, so it's nearly free. Limited size (often 1–8 MB per thread), which is why deep recursion causes a <em>stack overflow</em>.</li>
 <li><strong>Heap:</strong> objects whose lifetime outlives a call, or whose size isn't known in advance. Slower to allocate, and it must be freed.</li>
 <li><strong>Escape analysis</strong> (Java, Go): the compiler places objects that never leave a function on the stack, saving <abbr title="garbage collection">GC</abbr> work.</li>
 </ul>
-<h4>How memory gets freed</h4>
+<h2>How memory gets freed</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Approach</th><th scope="col">Languages</th><th scope="col">Trade-off</th></tr></thead><tbody>
 <tr><td>Manual (<code>malloc</code>/<code>free</code>)</td><td data-l="Languages">C, C++</td><td data-l="Trade-off">Fast and predictable; use-after-free and leaks are on you</td></tr>
 <tr><td>Ownership and borrowing</td><td data-l="Languages">Rust</td><td data-l="Trade-off">Freed at compile-time-known points; no GC pauses; steeper learning curve</td></tr>
 <tr><td>Reference counting</td><td data-l="Languages">Python (plus cycle collector), Swift</td><td data-l="Trade-off">Freed as soon as the last reference goes; cycles need extra handling</td></tr>
 <tr><td>Tracing GC</td><td data-l="Languages">Java, Go, C#, JavaScript</td><td data-l="Trade-off">Easy to use; pauses and memory overhead</td></tr>
 </tbody></table></div>
-<h4>Tracing GC in one picture</h4>
-<p>Start from <strong>roots</strong> (stack variables, globals), mark everything reachable, and free the rest. Most objects die young (the <strong>generational hypothesis</strong>), so many collectors, including Java's and .NET's, split the heap into a young generation, collected often and cheaply, and an old generation, collected rarely. Go's collector isn't generational but runs concurrently. Low-pause collectors such as Java's <abbr title="Java's low-pause garbage collector">ZGC</abbr> do nearly all their work alongside your program and keep pauses around a millisecond or less.</p>
-<h4>Leaks happen even with a GC</h4>
-<p>A GC frees what is unreachable. If you keep a reference, it stays. The usual culprits: a cache dictionary with no size limit, listeners or callbacks never removed, a growing list in a global, thread-locals in thread pools, and closures capturing large objects.</p>
+<h2>Tracing GC in one picture</h2>
+<p>Start from <strong>roots</strong> (stack variables, globals), mark everything reachable, and free the rest. Most objects die young (the <strong>generational hypothesis</strong>), so many collectors, including Java's and .NET's, split the heap in two. The young generation is collected often and cheaply. The old one is collected rarely.</p>
+<p>Go's collector isn't generational but runs concurrently. Low-pause collectors such as Java's <abbr title="Java's low-pause garbage collector">ZGC</abbr> do nearly all their work alongside your program and keep pauses around a millisecond or less.</p>
+<h2>Leaks happen even with a GC</h2>
+<p>A GC frees what is unreachable. If you keep a reference, it stays. The usual culprits: a cache dictionary with no size limit, listeners never removed, and a growing list in a global. Thread-locals in thread pools and closures that capture large objects do it too.</p>
 <aside class="note scene"><p class="lab">A typical scenario</p><p>A team saw their Python API's memory climb by about 200 MB a day until containers were killed every few days. A heap snapshot showed millions of entries in a module-level <code>dict</code> used to memoise user lookups. It was never bounded. Replacing it with <code>functools.lru_cache(maxsize=10_000)</code> flattened the memory graph within an hour.</p></aside>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>What causes long GC pauses, and how do you reduce them?</summary><div>A large heap with many long-lived objects, a high allocation rate, or an old-generation collection that runs all at once. Reduce allocations in hot paths (reuse buffers, avoid creating temporary objects in loops), right-size the heap, choose a low-pause collector, and measure with GC logs before changing settings.</div></details>
 <details><summary>Your Java service's heap graph is a sawtooth. Is that a problem?</summary><div>No, that's healthy: allocations climb, a collection runs, memory drops. Look at the bottoms of the teeth. If each low point is higher than the last under steady load, objects are surviving that shouldn't, and that's a leak. Take two heap dumps some time apart and compare which classes grew.</div></details>
 <details><summary>Why might memory stay high after you free objects in Python?</summary><div>CPython's allocator takes memory from the OS in large arenas and can only return an arena once every object in it is gone. One survivor keeps the whole arena. Native libraries have their own allocators too. If a job briefly needs a lot of memory, run it in a child process that exits.</div></details>

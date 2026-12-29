@@ -1,5 +1,6 @@
 title: A design interview, minute by minute
 about: One 45-minute round: what's said, and why it works
+short: This follows one real-length round, with what the candidate says and why it helps. Notice how early the simple design appears, and how the candidate leads. Then read the same round going wrong.
 level: Core to senior
 ---
 <p>Knowing the parts isn't the same as running the conversation. Here's one 45-minute round on "design a leaderboard for a mobile game", with what gets said and why it helps.</p>
@@ -14,16 +15,16 @@ level: Core to senior
 <tr><td>38–43</td><td data-l="What the candidate says">"Never trust a score from the phone. The game server signs it. Impossible scores are held back and checked."</td><td data-l="What it shows">Thinks about the business, not only the boxes</td></tr>
 <tr><td>43–45</td><td data-l="What the candidate says">"I'd build the weekly board first on one Redis with a replica, and measure. The biggest risk is cheating, not load."</td><td data-l="What it shows">A clear end, with priorities</td></tr>
 </tbody></table></div>
-<h4>What went right</h4>
+<h2>What went right</h2>
 <ul>
 <li>The candidate drove. The interviewer never had to ask "what next?"</li>
 <li>Every number was used. A calculation that changes nothing is time lost.</li>
 <li>Each choice came with what it costs. "Redis, so we need a way to rebuild it."</li>
 <li>Details like ties (who reached the score first) were mentioned in one line and left for later.</li>
 </ul>
-<h4>The same round, going wrong</h4>
+<h2>The same round, going wrong</h2>
 <p>Ten minutes of requirements for features nobody asked about. A drawing with fifteen boxes including Kubernetes and three databases. "We'll use Kafka for scalability", with no reason. Then the question "how do I get my rank?", with six minutes left and no answer.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>The interviewer interrupts and asks about something you planned to cover later. What do you do?</summary><div>Go there now. It's either what they want to score or a hint that something's missing. Say "good, let me take that now", answer it, then return: "I was on the write path; I'll finish that." Keep a short list in the corner of your drawing so you can come back.</div></details>
 <details><summary>You realise at minute 30 that your data model is wrong. Do you say so?</summary><div>Yes. "This doesn't support the query we agreed on. I'd change the key to…" Then say what else changes. Noticing and correcting your own mistake is what senior engineers do at work. Hoping they won't notice is a much bigger risk.</div></details>
 </div>

@@ -1,8 +1,9 @@
 title: Conflicts, CRDTs and multi-region data
 about: What happens when two places change the same thing
+short: If two places can change the same data without talking first, they will sometimes disagree. Decide the rule for merging before you build. The simplest answer is to give each record one home region that accepts its writes.
 level: Senior
 ---
-<p>When two places accept writes to the same data without waiting for each other (two regions, an offline phone, two people editing a doc), conflicts are guaranteed. You need a rule for merging them.</p>
+<p>Sometimes two places accept writes to the same data without waiting for each other: two regions, an offline phone, two people editing a doc. Conflicts are then guaranteed. You need a rule for merging them.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Strategy</th><th scope="col">How it works</th><th scope="col">Risk</th></tr></thead><tbody>
 <tr><td>Last write wins</td><td data-l="How it works">Keep the version with the latest timestamp</td><td data-l="Risk">Silently drops the other write; clock skew picks the wrong one</td></tr>
 <tr><td>Keep both (siblings)</td><td data-l="How it works">Store conflicting versions; app or user merges</td><td data-l="Risk">Pushes complexity onto app code</td></tr>
@@ -10,17 +11,17 @@ level: Senior
 <tr><td>CRDTs</td><td data-l="How it works">Data types designed so any merge order gives the same result</td><td data-l="Risk">More metadata, limited operations</td></tr>
 <tr><td>Avoid conflicts</td><td data-l="How it works">Route all writes for a record to one "home" region</td><td data-l="Risk">Higher latency for users far from home</td></tr>
 </tbody></table></div>
-<h4>CRDTs in plain words</h4>
-<p>A <strong>conflict-free replicated data type</strong> is built so merges are commutative, associative and idempotent: it doesn't matter in which order or how many times replicas exchange state, they end up equal.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class GCounter:                     # grow-only counter, one slot per replica
+<h2>CRDTs in plain words</h2>
+<p>A <strong>conflict-free replicated data type</strong> is built so that merges are commutative, associative and idempotent. In plain words: replicas can exchange state in any order, any number of times, and still end up equal.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>class GCounter:                     # grow-only counter, one slot per replica
     def __init__(self, me): self.me, self.c = me, {}
     def inc(self, n=1): self.c[self.me] = self.c.get(self.me, 0) + n
     def value(self): return sum(self.c.values())
     def merge(self, other):          # take the max per replica: order never matters
         for k, v in other.c.items(): self.c[k] = max(self.c.get(k, 0), v)</code></pre></div>
 <p>Others: PN-counter (increments and decrements), OR-set (add and remove items), LWW-register, and sequence CRDTs for collaborative text editing (Yjs and Automerge are the libraries to know).</p>
-<h4>Multi-region patterns</h4>
+<h2>Multi-region patterns</h2>
 <ul><li><strong>Active-passive:</strong> one region takes writes; others are read replicas and standby. Simple; failover takes minutes.</li><li><strong>Active-active with home regions:</strong> each user's data lives in one region; writes route there. Low conflict risk.</li><li><strong>Globally consistent databases</strong> (Spanner, CockroachDB, YugabyteDB): consensus across regions gives strong consistency at the cost of cross-region write latency (tens to hundreds of ms).</li></ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>Would you go active-active across regions for an online shop?</summary><div>Probably not for everything. Serve the catalogue and images from every region, since they're read-heavy and can be slightly stale. Give each customer's cart and orders a home region. Stock is the hard part: either split it between regions as local allocations, or let one region decide. Active-active for its own sake doubles the ways data can be wrong.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Merge two copies of the <code>GCounter</code> in every order, and twice over, and confirm the value never changes. Then add decrements.</p></aside>

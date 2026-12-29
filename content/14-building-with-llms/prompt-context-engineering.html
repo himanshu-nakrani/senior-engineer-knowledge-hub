@@ -1,9 +1,10 @@
 title: Prompt and context engineering
 about: Clear instructions, good examples, only what's needed
+short: Say what you want, who it's for and what the answer should look like, and show a few good examples. Give the model only what it needs. Treat prompts like code: keep versions, and test every change.
 level: AI
 asked: Prompting came up in 6 of 59 AI interview reports
 ---
-<h4>What makes prompts work</h4>
+<h2>What makes prompts work</h2>
 <ol>
 <li><strong>Be specific about the task, audience and output.</strong> "Summarise" is vague; "Summarise for an on-call engineer in 3 bullets: impact, cause, next step" is not.</li>
 <li><strong>Give context and the reason</strong> behind rules. Models follow rules better when they know why.</li>
@@ -14,7 +15,7 @@ asked: Prompting came up in 6 of 59 AI interview reports
 <li><strong>Say what to do when unsure</strong>: "If the documents don't contain the answer, say so."</li>
 <li><strong>Put long documents before the question</strong> and the instructions at the end, so the question is fresh.</li>
 </ol>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>SYSTEM = """You are a support triage assistant for an Indian e-commerce company.
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>SYSTEM = """You are a support triage assistant for an Indian e-commerce company.
 Classify each customer message so it reaches the right team quickly.
 
 Categories: billing, delivery, returns, account, other.
@@ -27,7 +28,7 @@ Rules:
 Respond with JSON only: {"category": "...", "urgency": "low|medium|high", "reason": "..."}"""
 
 user = f"&lt;message&gt;\n{ticket_text}\n&lt;/message&gt;"</code></pre></div>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from pydantic import BaseModel, ValidationError
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from pydantic import BaseModel, ValidationError
 from typing import Literal
 
 class Triage(BaseModel):
@@ -46,11 +47,11 @@ async def triage(text):
                          {"role": "user", "content": f"Fix to match the schema: {e}"}]
     # safe default
     return Triage(category="other", urgency="medium", reason="Could not classify")</code></pre></div>
-<h4>Context engineering</h4>
+<h2>Context engineering</h2>
 <p>As apps grow, the job shifts from wording one prompt to deciding what goes into the context window at each step. Which documents? How much of the conversation, and which old turns as a summary? Which tools? Which facts about the user? More context isn't always better: irrelevant text distracts the model and costs money. Measure.</p>
-<h4>Prompts are code</h4>
+<h2>Prompts are code</h2>
 <p>Version them in the repository, review changes, and run the eval set on every change. A prompt change without an eval is an untested deploy.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>A prompt works on 9 of 10 cases. How do you fix the tenth without breaking the nine?</summary><div>Put all ten in a test set first. Work out why the tenth fails: missing information, unclear rule, or a skill the model lacks. Fix the general cause rather than adding "if the user mentions X" patches, then re-run everything. Prompts that grow one exception at a time end up contradicting themselves.</div></details>
 <details><summary>How long should a system prompt be?</summary><div>As long as it needs to be, with everything earning its place. Length matters less than conflict and repetition. Try removing each section and re-running the evals: if nothing changes, delete it. Put rarely needed instructions behind a tool or a file the model can read when required.</div></details>
 </div><aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Piling on capital-letter warnings instead of explaining.</li><li>Examples that all look alike.</li><li>Asking for JSON without validating it.</li><li>Tuning a prompt on three examples and calling it done.</li></ul></aside>

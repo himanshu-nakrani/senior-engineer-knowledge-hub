@@ -1,5 +1,6 @@
 title: Multimodal models
 about: Images, speech and documents as tokens
+short: Images, sound and pages are cut into pieces and handled like words. Large images cost many tokens, so crop and resize. Models still slip on small print, counting and exact positions, so check those yourself.
 level: AI
 ---
 <ul>
@@ -9,9 +10,10 @@ level: AI
 <li><strong>Diffusion models</strong> generate images by learning to remove noise step by step.</li>
 <li><strong>Document AI:</strong> for PDFs and scans, vision models often beat <abbr title="optical character recognition: text from images">OCR</abbr> + text pipelines on tables and layout.</li>
 </ul>
-<h4>How an image becomes tokens</h4>
-<p>The image is cut into small square patches. Each patch becomes a vector, a vision transformer mixes them, and a small projection maps them into the language model's embedding space. From then on they're treated like words. Neighbouring patches are often merged to save space, so a picture of about 1,000 × 1,000 pixels typically costs somewhere around a thousand or more tokens; the exact rule differs by provider. Doubling both sides means four times the tokens, so crop to the part that matters.</p>
-<h4>Where they still slip</h4>
-<ul><li>Counting many similar objects, and exact positions or measurements.</li><li>Small text after the image has been scaled down.</li><li>Reading values from charts with no labels.</li><li>Inventing a plausible value for a blurred field instead of saying it can't be read.</li></ul><h4>Interview question</h4><div class="qa">
+<h2>How an image becomes tokens</h2>
+<p>The image is cut into small square patches. Each patch becomes a vector, a vision transformer mixes them, and a small projection maps them into the language model's embedding space. From then on they're treated like words. </p>
+<p>Neighbouring patches are often merged to save space. A picture of about 1,000 × 1,000 pixels typically costs a thousand tokens or more, and the exact rule differs by provider. Doubling both sides means four times the tokens, so crop to the part that matters.</p>
+<h2>Where they still slip</h2>
+<ul><li>Counting many similar objects, and exact positions or measurements.</li><li>Small text after the image has been scaled down.</li><li>Reading values from charts with no labels.</li><li>Inventing a plausible value for a blurred field instead of saying it can't be read.</li></ul><h2>Interview question</h2><div class="qa">
 <details><summary>Design invoice extraction with 99% accuracy on the total amount.</summary><div>Send the page image with a strict schema that allows "unreadable". Then check with arithmetic: line items plus tax must equal the total, dates must be possible, the supplier must exist. Anything that fails a check, or where two independent readings disagree, goes to a person. Accuracy on what's automated can reach 99% because you choose what to automate; report the share sent to people next to it.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Build a pipeline that extracts merchant, date, line items and total from receipt photos into a validated schema, and measure field-level accuracy on 50 receipts.</p></aside>

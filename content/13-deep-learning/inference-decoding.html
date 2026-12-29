@@ -1,5 +1,6 @@
 title: Inference and decoding
 about: KV cache, sampling and what you pay for
+short: A model reads your whole prompt at once, then writes one token at a time. It keeps earlier work in a cache, which uses a lot of memory. That's why output costs more than input, and why shorter answers are faster.
 level: AI
 asked: Inference came up in 6 of 59 AI interview reports
 ---
@@ -12,7 +13,7 @@ asked: Inference came up in 6 of 59 AI interview reports
 <li><strong>Structured output / constrained decoding:</strong> restricts token choices to those valid under a JSON schema or grammar, so output always parses.</li>
 <li><strong>Stop sequences</strong> and <strong>max tokens</strong> bound cost and length.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import torch
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import torch
 def sample(logits, temperature=0.8, top_p=0.95):
     probs = torch.softmax(logits / temperature, dim=-1)
     sorted_p, idx = probs.sort(descending=True)
@@ -20,12 +21,13 @@ def sample(logits, temperature=0.8, top_p=0.95):
     sorted_p = sorted_p * keep
     choice = torch.multinomial(sorted_p / sorted_p.sum(), 1)
     return idx[choice]</code></pre></div>
-<h4 id="try-sampling">Try it: choose the next word</h4>
+<h2 id="try-sampling">Try it: choose the next word</h2>
 <p>Change one setting at a time. The pale bar is what the model said. The solid bar is what sampling uses.</p>
 <div class="demo" data-lab="sampling" data-card="Turn up the temperature and watch the odds change"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Why generation speed is about memory, not maths</h4>
-<p>To produce one token, the GPU reads every active weight once. An 8B model in 16-bit is 16 GB. A GPU that reads 3.3 TB of memory a second can therefore do at most 3,300 ÷ 16 ≈ 206 tokens a second for a single conversation, whatever its compute power. In 4-bit the weights are 4 GB and the ceiling is about 800. Batching helps because one read of the weights serves every request in the batch.</p>
-<p>This one calculation explains three things. Quantising speeds up decoding. Mixture-of-experts models are quick for their size, because fewer weights are read. And serving one user at a time wastes a GPU.</p><h4>Interview questions</h4><div class="qa">
+<h2>Why generation speed is about memory, not maths</h2>
+<p>To produce one token, the GPU reads every active weight once. An 8B model in 16-bit is 16 GB. Take a GPU that reads 3.3 TB of memory a second. For a single conversation it can do at most 3,300 ÷ 16 ≈ 206 tokens a second, whatever its compute power.</p>
+<p> In 4-bit the weights are 4 GB and the ceiling is about 800. Batching helps because one read of the weights serves every request in the batch.</p>
+<p>This one calculation explains three things. Quantising speeds up decoding. Mixture-of-experts models are quick for their size, because fewer weights are read. And serving one user at a time wastes a GPU.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Time to first token is fine, but the text appears slowly. What do you change?</summary><div>Decoding is the bottleneck, so reduce bytes read per token: quantise, use a smaller or mixture-of-experts model, or add speculative decoding. Check whether batches are too large, since each request slows as more join. More compute for prefill won't help.</div></details>
 <details><summary>Time to first token is slow, but then it flows. What do you change?</summary><div>Prefill or queueing. Shorten the prompt, turn on prefix caching for the shared part, and check how long requests wait before they start. A single 100,000-token prompt can hold up everyone else, so split prefill into chunks or run prefill and decoding on separate machines.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Calculate the KV cache for one 32,000-token request on a model with 32 layers, 8 KV heads and a head size of 128, at 2 bytes a value. You should get about 4 GB.</p></aside>

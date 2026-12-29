@@ -1,11 +1,12 @@
 title: Forecasting
 about: Backtests, baselines and useful ranges
+short: First beat the simplest guess, such as "the same as last week". Test by hiding the most recent weeks and predicting them. Give a range as well as a number, because people plan for the bad case.
 level: AI
 ---
 <p>Demand, traffic, staffing, cash. Forecasting has its own rules, and most mistakes come from treating it like ordinary prediction.</p>
-<h4>Beat the simple guess first</h4>
+<h2>Beat the simple guess first</h2>
 <p>"The same as this day last week" is surprisingly hard to beat. If your model can't, don't ship it.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 
 def backtest(y, forecast, horizon=7, folds=8):
     """Walk forward: see only the past, predict the next days, move on."""
@@ -22,24 +23,24 @@ def same_day_last_week(past, horizon):
 def average_of_four_weeks(past, horizon):
     return np.resize(past[-28:].reshape(4, 7).mean(0), horizon)</code></pre></div>
 <p><strong>Walk forward.</strong> A random split lets the model see tomorrow while predicting today. Instead, stand at a day in the past, predict the next week, score it, move on, and average.</p>
-<h4>Choosing a method</h4>
+<h2>Choosing a method</h2>
 <div class="tw"><table><thead><tr><th scope="col">Method</th><th scope="col">Good for</th></tr></thead><tbody>
 <tr><td>Seasonal naive, moving average</td><td>The baseline, always. Also a safe fallback in production</td></tr>
 <tr><td>Exponential smoothing, ARIMA</td><td>One or a few series with a steady pattern and little else to go on</td></tr>
 <tr><td>Gradient boosting on lags and calendar features</td><td>Thousands of related series, with prices, promotions and holidays. The usual choice in business</td></tr>
 <tr><td>Neural and pre-trained forecasting models</td><td>Very many series, or new ones with little history. Test against the rows above</td></tr>
 </tbody></table></div>
-<h4>Features, and the trap in them</h4>
+<h2>Features, and the trap in them</h2>
 <p>Useful: the value 7, 14 and 28 days ago, averages over past weeks, day of the week, holidays, planned promotions. The trap is distance. If you predict 7 days ahead, yesterday's value won't exist for day 7. Use only lags at least as long as the horizon, or train one model for each day ahead.</p>
-<h4>Measuring</h4>
+<h2>Measuring</h2>
 <ul>
 <li><strong><abbr title="weighted absolute percentage error">WAPE</abbr>:</strong> total error divided by total demand. Easy to explain, and safe when some days are zero.</li>
 <li><strong><abbr title="mean absolute percentage error">MAPE</abbr></strong> explodes near zero and rewards forecasting too low. Avoid it for items that sell slowly.</li>
 <li><strong>Bias:</strong> are you usually over or under? A small steady bias fills a warehouse.</li>
 </ul>
-<h4>A range is more useful than a number</h4>
-<p>If running out costs three times as much as throwing one away, don't stock the average. Stock the 75th percentile, because 3 ÷ (3 + 1) = 0.75. Train for a percentile directly with quantile loss, and check it: the real value should come in below your 75% line about 75% of the time.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>A range is more useful than a number</h2>
+<p>If running out costs three times as much as throwing one away, don't stock the average. Stock the 75th percentile, because 3 ÷ (3 + 1) = 0.75. Train for a percentile directly with quantile loss. Then check it: the real value should come in below your 75% line about 75% of the time.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Your forecast was excellent for a year and is suddenly bad. What do you look at?</summary><div>First the data: a late feed, a changed definition, a shop that closed. Then an event: a holiday that moved, a promotion nobody told you about, a competitor. Compare against the simple baseline for the same days. If the baseline is bad too, the world changed, so shorten the history you train on or add the missing cause. If only the model is bad, suspect a broken feature.</div></details>
 <details><summary>Sales were zero for a week. What should the model learn from that?</summary><div>It depends why. If the item was out of stock, demand wasn't zero; you just couldn't see it. Training on it teaches the model to order less, which causes the next shortage. Mark those days, leave them out or estimate what would have sold, and keep stock level as a feature.</div></details>
 </div>

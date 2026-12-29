@@ -1,10 +1,11 @@
 title: Which pattern is it?
 about: Read the clues in a problem and choose an approach in two minutes
+short: Most interview problems follow one of about fifteen patterns. The input size tells you how fast the answer must be, and a few words in the question point to the pattern. Check both before you write code.
 level: Core to senior
 asked: A DSA round came up in 26 of 59 AI interview reports
 ---
 <p>Most interview problems are one of about fifteen patterns in disguise. Solving them quickly is mostly recognising them, and the problem statement gives it away more often than people think.</p>
-<h4>The input size tells you the speed you need</h4>
+<h2>The input size tells you the speed you need</h2>
 <div class="tw"><table><thead><tr><th scope="col">If n is up to</th><th scope="col">You can afford</th><th scope="col">So think of</th></tr></thead><tbody>
 <tr><td>10</td><td>n!</td><td>Trying every order</td></tr>
 <tr><td>20</td><td>2ⁿ × n</td><td>Backtracking, bitmask DP</td></tr>
@@ -15,7 +16,7 @@ asked: A DSA round came up in 26 of 59 AI interview reports
 <tr><td>10¹⁸</td><td>log n</td><td>Binary search, fast power, a formula</td></tr>
 </tbody></table></div>
 <p>No limits given? Ask. "Roughly how large can the input get?" is a good first question, and the answer rules out half the ideas.</p>
-<h4>Words that give it away</h4>
+<h2>Words that give it away</h2>
 <div class="tw"><table><thead><tr><th scope="col">The problem says</th><th scope="col">Try first</th></tr></thead><tbody>
 <tr><td>Longest or shortest <strong>subarray or substring</strong> with a property</td><td><a href="#two-pointers-sliding-window">Sliding window</a>. With negative numbers, <a href="#prefix-sums-hashing">prefix sums and a hash map</a></td></tr>
 <tr><td>Sorted array, or pairs that add up to something</td><td><a href="#two-pointers-sliding-window">Two pointers</a> or <a href="#binary-search-including-answer">binary search</a></td></tr>
@@ -31,14 +32,14 @@ asked: A DSA round came up in 26 of 59 AI interview reports
 <tr><td>Many words, prefixes, a dictionary</td><td><a href="#tries-segment-trees-fenwick">Trie</a></td></tr>
 <tr><td>Updates mixed with range questions</td><td><a href="#tries-segment-trees-fenwick">Fenwick or segment tree</a></td></tr>
 </tbody></table></div>
-<h4>When nothing fits</h4>
+<h2>When nothing fits</h2>
 <ol>
 <li>Solve a small case by hand, slowly, and notice what you did.</li>
 <li>Write the brute force and find the step it repeats. A data structure that makes that step instant is often the answer.</li>
 <li>Would it be easier if the input were sorted? If you went from right to left? If you counted what you don't want?</li>
 <li>Can you check an answer quickly? Then binary search may find it.</li>
 </ol>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>"Find the shortest subarray whose sum is at least K. Numbers can be negative." Why does a sliding window fail, and what works?</summary><div>A window relies on the sum growing when you extend it. With negative numbers it can shrink, so moving the left edge isn't safe. Use prefix sums and look for the closest earlier prefix that's smaller by at least K. A queue of prefix positions with increasing values does it in O(n): drop from the front once a position has been used, and drop from the back any prefix that isn't smaller than the new one.</div></details>
 <details><summary>The interviewer says your O(n log n) solution is fine. Do you mention O(n)?</summary><div>In one sentence, if you know it: "Counting would make it linear, at the cost of memory for the value range." Then ask whether they'd like it. Don't rewrite working code without being asked.</div></details>
 </div>

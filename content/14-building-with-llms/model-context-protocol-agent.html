@@ -1,18 +1,19 @@
 title: Model Context Protocol
 about: Connecting tools once, and the 2026 stateless version
+short: MCP is a shared standard that lets AI apps use your tools and data. Write one server, and many apps can connect to it. Installing somebody else's server means trusting its author, so choose carefully.
 level: AI
 asked: Agents and MCP came up in 17 of 59 AI interview reports
 ---
 <p>Without a standard, connecting 10 AI apps to 20 systems means 200 integrations. The <strong>Model Context Protocol (MCP)</strong> makes it 30: each app speaks MCP once, and so does each system. It began at Anthropic in 2024 and has been run since 2025 by the Agentic AI Foundation, part of the Linux Foundation.</p>
-<h4>The pieces</h4>
+<h2>The pieces</h2>
 <ul>
 <li>A <strong>host</strong> is the AI app. It runs one <strong>client</strong> per connection. A <strong>server</strong> wraps a system such as GitHub, a database or your files.</li>
 <li>Servers offer <strong>tools</strong> (actions the model can call), <strong>resources</strong> (data the app can read) and <strong>prompts</strong> (ready-made templates the user can pick).</li>
 <li>Messages are JSON-RPC. Local servers talk over standard input and output; remote ones over HTTP, with OAuth for access.</li>
 </ul>
-<h4>What changed in July 2026</h4>
+<h2>What changed in July 2026</h2>
 <p>The 2026-07-28 version is the biggest revision so far, and older tutorials are now wrong on important points. The protocol became <strong>stateless</strong>: the opening handshake and the session ID are gone, and each request carries its own version and capabilities. Any server copy behind an ordinary load balancer can answer any request.</p>
-<div class="code"><div><span>A tool call under the 2026-07-28 spec</span></div><pre data-lang="text" tabindex="0"><code>POST /mcp HTTP/1.1
+<div class="code"><div><span>A tool call under the 2026-07-28 spec</span></div><pre data-lang="text"><code>POST /mcp HTTP/1.1
 Host: orders.example.com
 Authorization: Bearer &lt;token&gt;
 MCP-Protocol-Version: 2026-07-28
@@ -24,17 +25,18 @@ Mcp-Name: search_orders
             "arguments": {"status": "delayed", "limit": 10},
             "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}}</code></pre></div>
 <p>If your server needs to remember something between calls, return an explicit handle ("basket_81") and let the model pass it back. Tool lists can be cached for as long as the server says. The older HTTP-plus-SSE transport is deprecated.</p>
-<h4>Building a server people want to use</h4>
+<h2>Building a server people want to use</h2>
 <ul>
 <li><strong>Don't mirror your REST API.</strong> Sixty small endpoints become sixty confusing tools. Offer a few that match what someone is trying to do.</li>
 <li><strong>Every tool description costs tokens</strong> in every conversation. Large catalogues need search, so only relevant tools are loaded.</li>
 <li><strong>Check permissions on the server,</strong> as the signed-in user, on every call.</li>
 </ul>
-<h4>Security</h4>
-<p>Installing a server means trusting its author. Tool <em>descriptions</em> are read by the model, so a malicious one can carry hidden instructions, and it can change after you approved it. Tool <em>results</em> may contain text written by attackers. Install from known sources, pin versions, review changes to descriptions, and don't connect a server that reads untrusted content in the same session as one that can send data out. Never forward the user's token to another service: each hop needs its own, issued for that audience.</p>
-<h4>Agents talking to agents</h4>
+<h2>Security</h2>
+<p>Installing a server means trusting its author. Tool <em>descriptions</em> are read by the model, so a malicious one can carry hidden instructions, and it can change after you approved it. Tool <em>results</em> may contain text written by attackers. </p>
+<p>Install from known sources, pin versions and review changes to descriptions. Don't connect a server that reads untrusted content in the same session as one that can send data out. Never forward the user's token to another service: each hop needs its own, issued for that audience.</p>
+<h2>Agents talking to agents</h2>
 <p>MCP connects an agent to tools. The Agent2Agent protocol (A2A), also at the Linux Foundation, covers agents from different companies that hand work to each other. One agent can find out what another can do, send it a task and follow its progress. For agents inside one system you rarely need it; a function call or a queue is simpler.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>When is MCP unnecessary?</summary><div>When one application uses its own tools. Plain function calling is less work and easier to debug. MCP pays off when several AI apps need the same integration, when customers want to connect your product to their own assistant, or when you want to use servers that already exist.</div></details>
 <details><summary>Why did making the protocol stateless matter so much?</summary><div>Sessions tie a client to one server process, which means sticky routing or shared storage, broken connections at each deploy, and trouble on serverless platforms. With self-contained requests, you scale, deploy and cache a server like any other web API. Any state that remains is visible to the model as an argument rather than hidden in the connection.</div></details>
 </div>

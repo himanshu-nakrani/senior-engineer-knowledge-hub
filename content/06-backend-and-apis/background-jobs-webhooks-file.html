@@ -1,11 +1,12 @@
 title: Background jobs, webhooks and uploads
 about: Work that shouldn't make the user wait
+short: If the user doesn't need the result now, do the work in the background. Make jobs safe to run twice. Sign the webhooks you send, check the ones you receive, and let browsers upload big files straight to storage.
 level: Core to senior
 ---
 <p>Three jobs appear in almost every product, and each has a version that works in the demo and fails in production.</p>
-<h4>Background jobs</h4>
+<h2>Background jobs</h2>
 <p>If the user doesn't need the result to continue, don't make them wait. Return <code>202 Accepted</code> with a job ID and do the work elsewhere. You don't need new infrastructure to start; Postgres makes a good queue for thousands of jobs a second.</p>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>-- Each worker claims one job. SKIP LOCKED means workers never wait for each other.
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>-- Each worker claims one job. SKIP LOCKED means workers never wait for each other.
 UPDATE jobs SET status = 'running', attempts = attempts + 1,
        locked_until = now() + interval '5 minutes'
 WHERE id = (
@@ -18,15 +19,15 @@ WHERE id = (
   LIMIT 1)
 RETURNING *;</code></pre></div>
 <p>The lease (<code>locked_until</code>) handles workers that die mid-job. It also means a slow job can run twice, so every job must be safe to repeat. Long jobs should extend their lease as they go.</p>
-<h4>Webhooks: sending</h4>
+<h2>Webhooks: sending</h2>
 <ul>
 <li>Save the event first and deliver from a queue. Never call a customer's server inside your own request.</li>
 <li>Sign the raw body and a timestamp with a shared secret (HMAC), so receivers can check it's you and reject replays.</li>
 <li>Retry with growing delays for a day or more, then disable the endpoint and tell the customer. Give them a log and a "resend" button.</li>
 <li>The customer supplies the URL, so block private addresses, or you've built a request-forgery tool into your own network.</li>
 </ul>
-<h4>Webhooks: receiving</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import hashlib, hmac, time
+<h2>Webhooks: receiving</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import hashlib, hmac, time
 
 def verify(raw_body: bytes, timestamp: str, signature: str, secret: bytes) -&gt; bool:
     if abs(time.time() - int(timestamp)) &gt; 300: return False  # older than 5 minutes
@@ -34,9 +35,10 @@ def verify(raw_body: bytes, timestamp: str, signature: str, secret: bytes) -&gt;
                         hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature)           # constant-time comparison</code></pre></div>
 <p>Verify against the raw bytes, not re-serialised JSON. Store the event ID with a unique constraint, return 200 quickly, and process it from a queue. Events arrive twice and out of order, so treat them as a hint and fetch the current state when it matters.</p>
-<h4>File uploads</h4>
-<p>Don't stream large files through your API servers. Check the user's permission, return a <strong>presigned URL</strong> that allows one upload to one location for a few minutes, and let the browser send the file straight to object storage. Use multipart upload for big files so a dropped connection retries one part. When storage reports the upload is complete, scan it, check the real file type (not the name), and only then make it available. Serve user files from a separate domain so an uploaded HTML page can't act as your site.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>File uploads</h2>
+<p>Don't stream large files through your API servers. Check the user's permission, then return a <strong>presigned URL</strong>. It allows one upload to one location for a few minutes. The browser sends the file straight to object storage. Use multipart upload for big files so a dropped connection retries one part.</p>
+<p>When storage reports the upload is complete, scan it, check the real file type (not the name), and only then make it available. Serve user files from a separate domain so an uploaded HTML page can't act as your site.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>A nightly job must run exactly once, and you have six servers. How?</summary><div>Let all six try, and let the database pick: insert a row with a unique key of job name and date. The one whose insert succeeds runs it. Add a lease so another server can take over after a crash, make the work safe to repeat, and alert if no success is recorded by morning.</div></details>
 <details><summary>When does a Postgres queue stop being enough?</summary><div>When you need tens of thousands of jobs a second, many independent consumers of the same event, or long replay. Dead rows from constant updates also make vacuum work hard. Until then, enqueueing in the same transaction as your business data is a big advantage over a separate queue.</div></details>
 </div>

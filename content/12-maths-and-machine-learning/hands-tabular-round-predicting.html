@@ -1,11 +1,12 @@
 title: Hands-on round: late deliveries
 about: A CSV, sixty minutes and one hidden trap
+short: You get a table of data and an hour. Look at the data first, split it by time, and get a simple model scored early. The trap is a column that wouldn't exist yet when you make the prediction.
 level: AI
 ---
 <p>Some ML loops give you a CSV and an hour. In one 2026 report, the candidate was turned down at exactly this round. They're watching how you work: do you look before modelling, do you start simple, do you notice the trap?</p>
-<h4>The data</h4>
+<h2>The data</h2>
 <p>Run this to make 20,000 food orders. One column is a trap. Look for it before you read on.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np, pandas as pd
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np, pandas as pd
 
 rng, n = np.random.default_rng(7), 20_000
 placed = (pd.Timestamp("2026-01-01")
@@ -25,7 +26,7 @@ df["late"] = (rng.random(n) &lt; 1 / (1 + np.exp(-z))).astype(int)
 df["support_contacted"] = (rng.random(n) &lt; np.where(df.late, 0.6, 0.03)).astype(int)
 df.loc[rng.random(n) &lt; 0.08, "distance_km"] = np.nan
 df.to_csv("orders.csv", index=False)</code></pre></div>
-<h4>A plan for 60 minutes</h4>
+<h2>A plan for 60 minutes</h2>
 <div class="tw"><table><thead><tr><th scope="col">Minutes</th><th scope="col">Do</th></tr></thead><tbody>
 <tr><td>0–10</td><td>Ask what the prediction is for and <strong>when</strong> it's made. Here: when the order is placed, so we can warn the customer</td></tr>
 <tr><td>10–20</td><td>Size, label balance, missing values, odd values, late rate by hour and distance</td></tr>
@@ -34,8 +35,8 @@ df.to_csv("orders.csv", index=False)</code></pre></div>
 <tr><td>35–50</td><td>Boosting, then one or two features with a reason behind them</td></tr>
 <tr><td>50–60</td><td>Where it's wrong, what you'd do next, and what you'd check before launch</td></tr>
 </tbody></table></div>
-<h4>One complete pass</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np, pandas as pd
+<h2>One complete pass</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.impute import SimpleImputer
@@ -82,7 +83,7 @@ print("with the leak    ", round(score(trees, full + ["support_contacted"]), 3))
 <tr><td>With <code>support_contacted</code></td><td data-l="Average precision">0.775</td><td data-l="What you'd say">"Too good. Customers contact support <strong>because</strong> the order is late. We don't know it when the order is placed, so it has to go"</td></tr>
 </tbody></table></div>
 <p>Saying that last line before you're asked is worth more than the best score. A second, quieter issue is in <code>kitchen_late_rate</code>: an order placed five minutes ago hasn't been delivered yet, so its outcome isn't known either. In production you'd count only finished orders.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>The interviewer gives you 60 minutes. How long do you spend tuning?</summary><div>Almost none. Defaults with a small learning rate get close to the best result, and an hour of tuning rarely beats one good feature. Say that, spend the time on looking at errors, and describe how you would tune with more time: early stopping, then tree size, then sampling, by time-based validation.</div></details>
 <details><summary>What would you check before this model goes live?</summary><div>That every feature exists at the moment of ordering and is computed the same way as in training. How it does for new restaurants with no history. Whether the probabilities are calibrated, because we'd show a time or a warning based on them. What happens when a value is missing. And how we'll learn the outcome afterwards, so we can see it getting worse.</div></details>
 </div>

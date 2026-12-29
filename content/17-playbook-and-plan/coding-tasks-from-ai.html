@@ -1,12 +1,13 @@
 title: Coding tasks from AI interviews
 about: Five solved with working code, and nine more to try
+short: These are practical tasks of the kind candidates reported in 2026, with working code. Each starts small and grows. Practise adding the next requirement without starting again, because that's what's being tested.
 level: AI
 asked: Practical coding came up in 27 of 59 AI interview reports
 ---
 <p>Practical rounds start with a small, clear problem and then add conditions. These five are typical of what candidates reported in 2026. Try each one for 25 minutes before you read the code. The part to practise is the follow-ups.</p>
-<h4>1. Merge overlapping passages and keep the sources</h4>
+<h2>1. Merge overlapping passages and keep the sources</h2>
 <p>Retrieval returns pieces of one document that overlap. Join them into longer passages without repeating text, and remember which chunks each part came from.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def merge_chunks(chunks):
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def merge_chunks(chunks):
     """chunks: (start, end, text, chunk_id) from one document, in order of start.
     text is doc[start:end]. Yields longer passages and the chunks behind each part."""
     cur = None
@@ -28,8 +29,8 @@ asked: Practical coding came up in 27 of 59 AI interview reports
 <li><strong>Chunks out of order?</strong> Hold a small heap, and release a passage once nothing earlier can arrive.</li>
 <li><strong>The exact source of one sentence?</strong> The ranges in <code>sources</code> answer that.</li>
 </ul>
-<h4>2. A key-value store that remembers every version</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from bisect import bisect_right
+<h2>2. A key-value store that remembers every version</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from bisect import bisect_right
 
 class VersionedStore:
     _GONE = object()                                  # marks a delete
@@ -62,8 +63,8 @@ class VersionedStore:
 <li><strong>Several writers at once?</strong> Put a lock around the counter and the append.</li>
 </ul>
 <p>It's the idea behind <a href="#transactions-isolation-locking">MVCC</a> in databases.</p>
-<h4>3. A chat client for several providers, with a budget</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+<h2>3. A chat client for several providers, with a budget</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import defaultdict
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -108,8 +109,8 @@ class Chat:
             return r.text
         raise ProviderDown("every provider failed")</code></pre></div>
 <p>Each vendor is a strategy with the same method, so adding one doesn't touch <code>Chat</code>. The conversation is saved only after a reply arrives; otherwise a failed call would leave two user messages in a row. <strong>Follow-ups:</strong> streaming, retries with backoff before moving on, and checking the budget before the call from an estimate instead of after it.</p>
-<h4>4. Retrieval and its score, from scratch</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<h2>4. Retrieval and its score, from scratch</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 
 def top_k(query, docs, k):
     docs = docs / np.linalg.norm(docs, axis=1, keepdims=True)
@@ -129,8 +130,8 @@ def evaluate(queries, docs, relevant, k=10):
             "hit rate": float(np.mean([r &gt; 0 for r in recall])),
             "MRR": float(np.mean(rr))}</code></pre></div>
 <p>Three numbers for three questions. Recall@k: how much of what's relevant did we find? Hit rate: did we find anything useful? <abbr title="mean reciprocal rank">MRR</abbr>: how high was the first good one? <strong>Follow-up:</strong> "Recall is 0.95 and answers are still poor." The passages arrive, so look at their order, conflicting documents, and the prompt.</p>
-<h4>5. Fit the best passages into a token budget</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def pack_context(passages, budget, count, per_doc=3):
+<h2>5. Fit the best passages into a token budget</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def pack_context(passages, budget, count, per_doc=3):
     """passages: best first, each with doc_id, date and text. Returns what fits."""
     chosen, used, seen, by_doc = [], 0, set(), {}
     for p in passages:
@@ -144,7 +145,7 @@ def evaluate(queries, docs, relevant, k=10):
         used += cost
     return chosen, used</code></pre></div>
 <p>It drops exact repeats, stops one document filling the whole space, and skips a passage that's too long rather than giving up. <strong>Follow-ups:</strong> near-duplicates (compare embeddings or shingles), and passages that disagree. For those, keep both with their dates and tell the model to say so and prefer the newer one. Don't silently choose.</p>
-<h4>Nine more to practise</h4>
+<h2>Nine more to practise</h2>
 <p>Practical coding came up in as many interview reports as <abbr title="data structures and algorithms">DSA</abbr>, and it's one of the rounds where people were turned down. Give each of these 45 minutes, from an empty file, with tests. Start with the first level only.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Build</th><th scope="col">First level</th><th scope="col">Then it gets harder</th></tr></thead><tbody>
 <tr><td>Rate limiter</td><td data-l="First level">Allow n calls a minute for each user</td><td data-l="Then it gets harder">Different limits per plan, a sliding window, two servers that share the count</td></tr>
@@ -157,7 +158,7 @@ def evaluate(queries, docs, relevant, k=10):
 <tr><td>Answer cache</td><td data-l="First level">Return a stored answer for a similar question</td><td data-l="Then it gets harder">A limit on size and age, no sharing between users, a count of wrong matches</td></tr>
 <tr><td>Bug in a repository you don't know</td><td data-l="First level">Make one failing test pass</td><td data-l="Then it gets harder">Explain the cause, add the test that was missing, keep the change small</td></tr>
 </tbody></table></div>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>In a practical round, when do you write tests?</summary><div>From the start, in small amounts. Write one call with the expected answer before the function, and run it as soon as the function exists. Add a case each time a new condition arrives. It takes about a minute each time, it catches the off-by-one errors that otherwise cost you ten, and it gives the interviewer the evidence they're looking for.</div></details>
 </div>
 <aside class="note try"><p class="lab">Check yourself</p><p>Do one of these from an empty file, without notes, in 25 minutes. It must run and have three tests.</p></aside>

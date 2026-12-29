@@ -1,16 +1,17 @@
 title: Neural network basics in PyTorch
 about: The training loop, and what to do when it doesn't learn
+short: A neural network makes a guess, measures the error, and nudges its numbers to do better next time. That loop is about ten lines of PyTorch. If it doesn't learn, first check that it can memorise one small batch.
 level: AI
 ---
 <ul>
 <li>A neuron computes a weighted sum then an <strong>activation</strong> (ReLU, GELU, SiLU); without non-linear activations, stacked layers collapse into one linear layer.</li>
 <li><strong>Forward pass</strong> computes predictions and loss; <strong>backward pass</strong> computes gradients; the <strong>optimiser</strong> updates weights.</li>
 <li><strong>Loss functions:</strong> mean squared error for regression; cross-entropy for classification and next-token prediction.</li>
-<li><strong>Stabilisers:</strong> good initialisation, normalisation (BatchNorm in vision, LayerNorm or RMSNorm in transformers), residual connections (<code>x + f(x)</code>, so gradients flow through deep networks), dropout, gradient clipping.</li>
+<li><strong>Stabilisers:</strong> good initialisation, dropout and gradient clipping. Normalisation helps too: BatchNorm in vision, LayerNorm or RMSNorm in transformers. So do residual connections, <code>x + f(x)</code>, which let gradients flow through deep networks.</li>
 <li><strong>Vanishing / exploding gradients:</strong> gradients shrink or blow up through many layers; residuals, normalisation and careful initialisation fix most of it.</li>
 <li><strong>Mixed precision</strong> (bf16) roughly halves the memory for activations and speeds up training. The master copy of the weights usually stays in 32-bit.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import torch, torch.nn as nn
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import torch, torch.nn as nn
 
 model = nn.Sequential(nn.Linear(784, 256), nn.ReLU(), nn.Linear(256, 10))
 opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
@@ -29,15 +30,15 @@ for epoch in range(5):
     with torch.no_grad():
         acc = (sum((model(x).argmax(1) == y).sum().item() for x, y in val_loader)
                / len(val_ds))</code></pre></div>
-<p><strong>Know the history briefly:</strong> CNNs (convolutions share weights across image positions) for vision; <abbr title="recurrent neural network">RNN</abbr>s and <abbr title="long short-term memory">LSTM</abbr>s processed sequences step by step, which was slow and forgot long context. Transformers replaced them by looking at all positions at once.</p>
-<h4>A routine for training runs that don't learn</h4>
+<p><strong>Know the history briefly:</strong> CNNs are for vision: convolutions share weights across image positions. <abbr title="recurrent neural network">RNN</abbr>s and <abbr title="long short-term memory">LSTM</abbr>s processed sequences step by step. That was slow, and they forgot long context. Transformers replaced them by looking at all positions at once.</p>
+<h2>A routine for training runs that don't learn</h2>
 <ol>
 <li><strong>Look at the data as the model sees it.</strong> Decode a batch back to text or images and check labels. Many "model" bugs end here.</li>
 <li><strong>Check the starting loss.</strong> With 10 balanced classes and no training, cross-entropy should be about ln(10) = 2.3. If it isn't, the final layer or loss is wrong.</li>
 <li><strong>Overfit one batch.</strong> Train on 16 examples until the loss is near zero. If it can't memorise 16 examples, there's a bug.</li>
 <li><strong>Then add data,</strong> watch training and validation loss together, and add regularisation only once training loss is good.</li>
 </ol>
-<p>Classic slips: forgetting <code>optimizer.zero_grad()</code>, leaving the model in <code>train()</code> mode when evaluating, applying softmax before a loss that already includes it, and shuffling inputs without their labels.</p><h4>Interview questions</h4><div class="qa">
+<p>Classic slips: forgetting <code>optimizer.zero_grad()</code>, and leaving the model in <code>train()</code> mode when evaluating. Also applying softmax before a loss that already includes it, and shuffling inputs without their labels.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Training loss falls but validation loss rises. What's happening and what do you do?</summary><div>Overfitting. Get more or augmented data, add regularisation (weight decay, dropout), reduce model size, stop early at the best validation point, or check for a train/validation distribution mismatch.</div></details>
 <details><summary>Why do residual connections help so much?</summary><div>Without them, the gradient is multiplied by every layer on the way back, so it shrinks or explodes with depth. With <code>x + f(x)</code> there's always a direct path with a gradient of 1. Each layer also only has to learn a correction, and a layer that isn't useful can learn to output almost nothing.</div></details>
 <details><summary>BatchNorm or LayerNorm: why do transformers use the second?</summary><div>BatchNorm uses statistics across the batch, which misbehaves with small batches and sequences of different lengths, and works differently in training and inference. LayerNorm normalises each token by itself, so none of that matters. RMSNorm drops the mean subtraction and is a little cheaper with about the same result.</div></details>

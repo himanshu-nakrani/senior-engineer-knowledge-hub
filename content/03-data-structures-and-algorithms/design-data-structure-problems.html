@@ -1,8 +1,9 @@
 title: Design-a-data-structure problems
 about: LFU cache, random set, and how to combine two structures
+short: You're asked for a structure where every operation is O(1). Combine two simple ones, usually a hash map plus a list or an array, and update both together every time.
 level: Core to senior
 ---
-<p>"Support these operations, each in O(1)." The trick is always the same: combine two simple structures so that each covers the other's weakness, and keep them in agreement.</p>
+<p>"Support these operations, each in O(1)." The trick is always the same. Combine two simple structures so that each covers the other's weakness, and keep them in agreement.</p>
 <div class="tw"><table><thead><tr><th scope="col">You need</th><th scope="col">Combine</th></tr></thead><tbody>
 <tr><td>Lookup, and oldest or newest first</td><td>Hash map and linked list: the <a href="#core-data-structures-their">LRU cache</a></td></tr>
 <tr><td>Lookup, and least used first</td><td>Hash map and a list for each count: <abbr title="least frequently used">LFU</abbr>, below</td></tr>
@@ -12,8 +13,8 @@ level: Core to senior
 <tr><td>Running median</td><td>Two heaps that meet in the middle: <a href="#heaps-top-k-intervals">heaps</a></td></tr>
 <tr><td>A queue from stacks</td><td>One to push, one to pop; refill only when the second is empty</td></tr>
 </tbody></table></div>
-<h4>LFU: the hard one</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import OrderedDict, defaultdict
+<h2>LFU: the hard one</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import OrderedDict, defaultdict
 
 class LFUCache:                             # evicts the least used, then the oldest
     def __init__(self, cap):
@@ -47,9 +48,9 @@ class LFUCache:                             # evicts the least used, then the ol
             del self.uses[old]
         self.uses[key] = self.min = 1
         self.at[1][key] = value</code></pre></div>
-<p>The insight is that you never have to search for the new minimum. Either the item you touched was the last at the minimum, and moves up by exactly one, or something new arrived, and the minimum is 1.</p>
-<h4>Random choice with fast removal</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import random
+<p>The insight is that you never have to search for the new minimum. Either the item you touched was the last at the minimum, so the minimum goes up by exactly one. Or something new arrived, and the minimum is 1.</p>
+<h2>Random choice with fast removal</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import random
 
 class RandomSet:                 # insert, remove and pick at random, all O(1)
     def __init__(self):
@@ -74,7 +75,7 @@ class RandomSet:                 # insert, remove and pick at random, all O(1)
     def pick(self):
         return random.choice(self.items)</code></pre></div>
 <p>Removing from the middle of an array is slow because everything shifts. If order doesn't matter, move the last item into the gap. The same trick is useful in games, simulations and memory pools.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>How would you make the LRU cache safe for many threads?</summary><div>One lock is the honest first answer, and it's often enough because each operation is short. If it's a bottleneck, split the cache into 16 or 64 parts by hash of the key, each with its own lock and its own order. You lose exact global order, which rarely matters. Note that even a read changes the order, so a read-write lock doesn't help.</div></details>
 <details><summary>Add an expiry time to each entry. What changes?</summary><div>Store the time with the value and check it on read, so nothing expired is ever returned. That leaves dead entries using space. Clean them up with a heap ordered by expiry, or sample a few at random regularly, as Redis does. Say which one you're choosing and why.</div></details>
 </div>

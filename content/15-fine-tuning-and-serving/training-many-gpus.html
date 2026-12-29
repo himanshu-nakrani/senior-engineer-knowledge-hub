@@ -1,5 +1,6 @@
 title: Training on many GPUs
 about: Splitting memory and work, and finding the bottleneck
+short: You use several GPUs because one is too slow or the model doesn't fit. Copy the model if it fits, and split it if it doesn't. Moving data between GPUs is the usual bottleneck, so measure that first.
 level: AI
 ---
 <p>You need more than one GPU for one of two reasons: training is too slow, or the model doesn't fit. The answers are different.</p>
@@ -11,9 +12,10 @@ level: AI
 <tr><td>Expert parallel</td><td data-l="What's split">Experts in a mixture-of-experts model</td><td data-l="Use when">That kind of model</td><td data-l="Cost">Every GPU exchanges tokens with every other</td></tr>
 </tbody></table></div>
 <p>The largest runs combine them: tensor parallel inside a machine, pipeline or sharding across machines, and data parallel over the whole thing.</p>
-<h4>Where the memory goes</h4>
-<p>Training an 8B model with Adam in mixed precision: weights in 16-bit are 16 GB, gradients 16 GB, and Adam's two running averages in 32-bit are 64 GB. That's 96 GB before a single activation, and 128 GB if you also keep a 32-bit master copy of the weights. No ordinary GPU holds it. Sharded over eight GPUs it's 12–16 GB each, which leaves room to work.</p>
-<h4>Ways to fit more, cheapest first</h4>
+<h2>Where the memory goes</h2>
+<p>Take an 8B model trained with Adam in mixed precision. Weights in 16-bit are 16 GB. Gradients are another 16 GB. Adam's two running averages in 32-bit are 64 GB. That's 96 GB before a single activation, and 128 GB if you also keep a 32-bit master copy of the weights.</p>
+<p>No ordinary GPU holds it. Sharded over eight GPUs it's 12–16 GB each, which leaves room to work.</p>
+<h2>Ways to fit more, cheapest first</h2>
 <ol>
 <li><strong>Gradient accumulation:</strong> run several small batches before each update. Same result, no extra memory, slower.</li>
 <li><strong>Activation checkpointing:</strong> keep only some activations and recompute the rest on the way back. Much less memory for roughly a quarter to a third more compute.</li>
@@ -21,11 +23,11 @@ level: AI
 <li><strong>Sharding.</strong></li>
 <li><strong>Not training everything:</strong> <abbr title="low-rank adaptation">LoRA</abbr>.</li>
 </ol>
-<h4>At scale, machines fail</h4>
-<p>Meta reported 419 unexpected interruptions in 54 days while training Llama 3 405B on 16,384 GPUs, about one every three hours. So large runs save checkpoints often, write them in the background, restart automatically, and watch for a single slow GPU, because every other one waits for it at each step.</p>
-<h4>Is it working well?</h4>
+<h2>At scale, machines fail</h2>
+<p>Meta reported 419 unexpected interruptions in 54 days while training Llama 3 405B on 16,384 GPUs, about one every three hours. So large runs save checkpoints often, write them in the background and restart automatically. They also watch for a single slow GPU, because every other one waits for it at each step.</p>
+<h2>Is it working well?</h2>
 <p>Compare speed with a single GPU. If eight GPUs give 7.2 times the speed, that's 90% efficiency, which is good. If they give 4 times, look for slow data loading, small batches that finish before communication does, or a slow network. High "GPU utilisation" doesn't prove much; it only says the GPU was doing something.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>You have 8 GPUs with 24 GB each and want to fine-tune a 70B model. How?</summary><div>Full fine-tuning is out: it needs around a terabyte. In 4-bit, the frozen weights take about 35–40 GB, so spread them over the GPUs with FSDP and train LoRA adapters (QLoRA). Add activation checkpointing and keep sequences short. First ask whether an 8B model with good data would do; it's usually worth trying.</div></details>
 <details><summary>Loss is fine on one GPU and diverges on eight. Why?</summary><div>The effective batch is eight times larger with the same learning rate schedule, or it was scaled up without warm-up. Or each GPU is seeing the same data because the sampler isn't sharded or has the same seed. Or the gradients are summed where you expected an average. Check the last two by logging a few sample IDs and the gradient norm on every GPU.</div></details>
 </div>

@@ -1,8 +1,9 @@
 title: CI/CD and deployment strategies
 about: Blue-green, canary, and infrastructure as code
+short: Every change is built, tested and released by a pipeline. Release to a few users first, watch the numbers, then carry on or roll back. Make database changes that both the old and the new version can work with.
 level: Core
 ---
-<div class="code"><div><span>YAML</span></div><pre data-lang="yaml" tabindex="0"><code># GitHub Actions sketch
+<div class="code"><div><span>YAML</span></div><pre data-lang="yaml"><code># GitHub Actions sketch
 on: [pull_request, push]
 jobs:
   test:
@@ -26,14 +27,14 @@ jobs:
 <li><strong>Infrastructure as code:</strong> Terraform or Pulumi describe infrastructure in version control. Plan before apply, keep state in a locked remote backend, use modules, and detect drift (manual changes).</li>
 <li><strong>GitOps:</strong> Argo CD or Flux keep the cluster matching what's in a repository.</li>
 </ul>
-<h4>Are you getting better? Five measures</h4>
+<h2>Are you getting better? Five measures</h2>
 <p><a href="https://dora.dev/guides/dora-metrics/">DORA's research</a> measures speed and stability separately:</p>
 <ul>
 <li><strong>Speed:</strong> how often you deploy, how long a change takes to reach production, and how fast you recover from a failed deployment.</li>
 <li><strong>Stability:</strong> the share of deployments that fail, and the share that are unplanned repairs (the rework rate, added in 2024).</li>
 </ul>
 <p>The interesting finding is that the two rise together. Small, frequent changes are easier to test, understand and undo.</p>
-<h4>Database changes in a pipeline</h4>
-<p>During a rolling deploy, old and new code run side by side, so every schema change has to work with both. Run additive migrations before the code and removals in a later release. A migration that can't be separated from its code deploy is the most common reason a rollback fails.</p><h4>Interview question</h4><div class="qa">
+<h2>Database changes in a pipeline</h2>
+<p>During a rolling deploy, old and new code run side by side, so every schema change has to work with both. Run additive migrations before the code and removals in a later release. A migration that can't be separated from its code deploy is the most common reason a rollback fails.</p><h2>Interview question</h2><div class="qa">
 <details><summary>Your canary shows a 0.2% error rate against 0.1% on the old version. Do you roll back?</summary><div>Check how much data that is. With 5,000 requests each, it's 10 errors against 5, which could be chance. Wait for enough traffic or compare more signals, and look at what the errors are: one new kind of exception is worse than a few more timeouts. Decide the rule before the release, so nobody argues while users wait.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Write the rule your canary would use to roll back by itself: which metric, compared with what, over how long.</p></aside>

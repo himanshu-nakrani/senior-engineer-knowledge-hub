@@ -1,16 +1,17 @@
 title: Probability questions interviewers ask
 about: Four moves that solve most of them
+short: Most probability questions yield to four moves. Count the opposite, average one piece at a time, write an equation for the next step, or update a belief with new evidence. Say which one you're using.
 level: AI
 ---
 <p>Trading firms ask these directly. Elsewhere they appear as "how likely is a collision?" or "how many tries before we've seen everything?" Most come down to four moves.</p>
-<h4>Four moves that solve most of them</h4>
+<h2>Four moves that solve most of them</h2>
 <ul>
 <li><strong>Count the opposite.</strong> "At least one" is 1 minus "none". The chance of a six in four rolls is 1 − (5/6)⁴ = 52%.</li>
 <li><strong>Write an equation for the expected value.</strong> Look one step ahead and let the unknown appear on both sides.</li>
 <li><strong>Add up expectations.</strong> The expected value of a sum is the sum of the expected values, even when the parts depend on each other.</li>
 <li><strong>Draw the tree for Bayes.</strong> Multiply along each branch, then divide the branch you want by all the branches that match.</li>
 </ul>
-<h4>Worked answers</h4>
+<h2>Worked answers</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Question</th><th scope="col">How to get there</th><th scope="col">Answer</th></tr></thead><tbody>
 <tr><td>Expected coin flips until two heads in a row</td><td data-l="How to get there">Let E be the answer. Tails first: one flip wasted. Heads then tails: two wasted. E = ½(1 + E) + ¼(2 + E) + ¼·2</td><td data-l="Answer">6</td></tr>
 <tr><td>Expected rolls of a die until you've seen all six faces</td><td data-l="How to get there">When k faces are still missing, the wait is 6/k. Add 6/6 + 6/5 + 6/4 + 6/3 + 6/2 + 6/1</td><td data-l="Answer">14.7</td></tr>
@@ -19,9 +20,9 @@ level: AI
 <tr><td>A coin has an unknown bias. Make a fair choice with it</td><td data-l="How to get there">Flip twice. HT means yes, TH means no, otherwise start again. Both have probability p(1 − p)</td><td data-l="Answer">Fair for any p</td></tr>
 <tr><td>You have a random 1–5. Make a random 1–7</td><td data-l="How to get there">Two calls give 25 equal outcomes. Use the first 21, three for each number, and retry on the rest</td><td data-l="Answer">2.4 calls on average</td></tr>
 </tbody></table></div>
-<h4>The birthday problem at work</h4>
-<p>With N possible values, a repeat becomes more likely than not after about 1.2 × √N random picks. That's 23 people for 365 days. For a 32-bit random ID it's only about 77,000 items, which is why a random UUID uses 122 random bits, and why shorter codes need a uniqueness check.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>The birthday problem at work</h2>
+<p>With N possible values, a repeat becomes more likely than not after about 1.2 × √N random picks. That's 23 people for 365 days. For a 32-bit random ID it's only about 77,000 items. That's why a random UUID uses 122 random bits, and why shorter codes need a uniqueness check.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>You draw random 6-character codes from 36 letters and digits. After how many is a clash likely?</summary><div>There are 36⁶, about 2.2 billion codes. The square root is about 46,700, times 1.2 gives roughly 55,000. So clashes are likely after only 55,000 codes, although billions are free. Either check for uniqueness when inserting and retry, or use a counter and encode it.</div></details>
 <details><summary>A test says a user is a bot. It catches 95% of bots and wrongly flags 2% of people. 1% of users are bots. Should you block?</summary><div>Out of 10,000 users, 100 are bots and 95 get flagged. Of the 9,900 people, 198 get flagged. So 95 of 293 flagged users are bots, 32%. Two in three blocked users would be innocent. Use the flag to trigger a cheap check, such as a CAPTCHA, instead of a block.</div></details>
 </div>

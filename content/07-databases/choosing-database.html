@@ -1,5 +1,6 @@
 title: Choosing a database
 about: A default, and the reasons to leave it
+short: Start with PostgreSQL. It handles transactions, joins, JSON, search and vectors well enough for most products. Add a second database when you have a specific need that you've measured.
 level: Core to senior
 ---
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Type</th><th scope="col">Examples</th><th scope="col">Choose it for</th><th scope="col">Avoid when</th></tr></thead><tbody>
@@ -15,13 +16,13 @@ level: Core to senior
 <tr><td>Vector</td><td data-l="Examples">pgvector, Pinecone, Qdrant, Weaviate, Milvus</td><td data-l="Choose it for">Similarity search over embeddings</td><td data-l="Avoid when">Exact lookups</td></tr>
 </tbody></table></div>
 <p><strong>Search internals:</strong> an <strong>inverted index</strong> maps each term to the list of documents containing it. Ranking uses <strong><abbr title="the standard keyword ranking formula">BM25</abbr></strong>, which rewards terms frequent in the document but rare overall, with length normalisation. This is also the "sparse" half of hybrid search in <abbr title="retrieval-augmented generation">RAG</abbr>.</p>
-<h4>Five questions that usually decide it</h4>
+<h2>Five questions that usually decide it</h2>
 <ol>
 <li><strong>What are the queries?</strong> Write the ten most frequent. A key-value store is wonderful until question eleven.</li>
 <li><strong>What must be true at the same instant?</strong> Money, stock and permissions point to transactions.</li>
 <li><strong>How big, really?</strong> Under a few terabytes and a few thousand writes a second, one Postgres with replicas is normally enough.</li>
 <li><strong>What does growth look like?</strong> Steady writes ordered by time suit partitions or an <abbr title="log-structured merge">LSM</abbr> store.</li>
 <li><strong>Who runs it at 3 a.m.?</strong> A database your team knows beats a better one they don't.</li>
-</ol><h4>Interview question</h4><div class="qa">
+</ol><h2>Interview question</h2><div class="qa">
 <details><summary>Your team wants MongoDB "because the schema is flexible". How do you respond?</summary><div>Ask what varies. If products have different attributes, a <abbr title="Postgres's binary JSON type">JSONB</abbr> column in Postgres covers it and you keep joins, constraints and transactions. If each record is a self-contained document always read whole, a document store fits well. Either way there's a schema; the question is whether the database checks it or every piece of code that reads the data has to.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>For the last system you built, name the database you would choose today, the runner-up, and what would have to change for you to switch.</p></aside>

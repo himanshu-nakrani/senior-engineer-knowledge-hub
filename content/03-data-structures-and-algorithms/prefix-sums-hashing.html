@@ -1,9 +1,10 @@
 title: Prefix sums and hashing
 about: Range sums, range updates and rolling hashes
+short: Add up the array once, and the sum of any range becomes one subtraction. With a hash map of earlier sums, you can also count the ranges that add up to a target in a single pass.
 level: Core
 ---
 <p><strong>Signal:</strong> sums over subarrays, "count subarrays with sum K", range queries on a static array.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Count subarrays summing to k (works with negatives)
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># Count subarrays summing to k (works with negatives)
 def subarray_sum(nums, k):
     count, run, seen = 0, 0, {0: 1}
     for x in nums:
@@ -12,8 +13,8 @@ def subarray_sum(nums, k):
         seen[run] = seen.get(run, 0) + 1
     return count</code></pre></div>
 <p>Sum of <code>a[i..j]</code> = <code>prefix[j+1] − prefix[i]</code>. 2D prefix sums answer rectangle queries in O(1). Difference arrays handle "add v to every element in range" in O(1) per update.</p>
-<h4>Difference arrays: many range updates, one final read</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def apply_updates(n, updates):          # each update: add v to every index in [l, r]
+<h2>Difference arrays: many range updates, one final read</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def apply_updates(n, updates):          # each update: add v to every index in [l, r]
     d = [0] * (n + 1)
     for l, r, v in updates:
         d[l] += v
@@ -22,8 +23,9 @@ def subarray_sum(nums, k):
     for x in d[:n]:
         run += x; out.append(run)
     return out</code></pre></div>
-<h4>Rolling hash: prefix sums for strings</h4>
-<p>Treat a string as a number in some base, modulo a large prime. Sliding the window one place means subtracting the outgoing character and adding the incoming one, so each step is O(1). This is Rabin-Karp: find a pattern in O(n + m) on average, detect repeated substrings, or compare any two substrings quickly. Equal hashes don't prove equal strings, so verify a match, and pick the base at random if someone hostile controls the input.</p><p><strong>Practise:</strong> product of array except self, contiguous array (0/1 balance), subarray sums divisible by K, range sum query 2D, car pooling.</p>
-<h4>Interview question</h4><div class="qa">
+<h2>Rolling hash: prefix sums for strings</h2>
+<p>Treat a string as a number in some base, modulo a large prime. Sliding the window one place means subtracting the outgoing character and adding the incoming one, so each step is O(1).</p>
+<p>This is Rabin-Karp: find a pattern in O(n + m) on average, detect repeated substrings, or compare any two substrings quickly. Equal hashes don't prove equal strings, so verify a match, and pick the base at random if someone hostile controls the input.</p><p><strong>Practise:</strong> product of array except self, contiguous array (0/1 balance), subarray sums divisible by K, range sum query 2D, car pooling.</p>
+<h2>Interview question</h2><div class="qa">
 <details><summary>Longest subarray with equal numbers of 0s and 1s. How?</summary><div>Replace each 0 with −1. The subarray you want then sums to zero, so two prefix sums are equal. Store the first index where each prefix sum appears. When you see the same sum again, the distance between the two is a candidate. O(n) time and space.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Without looking, say why <code>seen</code> starts as <code>{0: 1}</code>, then show an input that breaks if it starts empty.</p></aside>

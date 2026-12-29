@@ -1,33 +1,34 @@
 title: Hard problems, explained from the start
 about: Four classics, from the slow version to the key observation
+short: Hard problems are usually a slow solution plus one observation. Four classics are worked through that way here. Learn the step from slow to fast, because that's what carries over to new problems.
 level: Core to senior
 ---
 <p>Reading a finished solution teaches little. What helps is the path: what you'd try first, what's wasteful about it, and the one observation that fixes it. Four classics, told that way. All the code is at the end.</p>
-<h4>Trapping rain water</h4>
+<h2>Trapping rain water</h2>
 <ul>
 <li><strong>Start:</strong> water above a bar reaches the lower of the tallest bar on its left and on its right. Looking both ways for every bar is O(n²).</li>
 <li><strong>Better:</strong> prepare "tallest so far" from both sides. O(n) time and memory.</li>
 <li><strong>The observation:</strong> you don't need both numbers exactly, only the smaller. With pointers at both ends, whichever side is lower is settled, because the other side has something at least as high. Two variables are enough.</li>
 </ul>
-<h4>Maximum of every window of size k</h4>
+<h2>Maximum of every window of size k</h2>
 <ul>
 <li><strong>Start:</strong> take the maximum of each window, O(n × k). A heap gives O(n log n).</li>
 <li><strong>The observation:</strong> if a newer number is at least as large as an older one, the older one can never be the maximum again. Throw it away. What's left always goes down in value, and the maximum is at the front.</li>
 <li><strong>Cost:</strong> each index enters once and leaves once. O(n).</li>
 </ul>
-<h4>Median of two sorted arrays</h4>
+<h2>Median of two sorted arrays</h2>
 <ul>
 <li><strong>Start:</strong> merge halfway, O(n + m). Say this first; it's a perfectly good answer to begin with.</li>
 <li><strong>The observation:</strong> the median splits everything into a left half and a right half. If the left half takes i items from the first array, it must take the rest from the second. So there's only one number to find.</li>
 <li><strong>Then:</strong> i is too large when the last item taken from the first array is bigger than the next one in the second. That flips once from false to true, so use binary search over the shorter array. O(log min(n, m)).</li>
 </ul>
-<h4>The order of letters in an unknown alphabet</h4>
+<h2>The order of letters in an unknown alphabet</h2>
 <ul>
 <li><strong>Start:</strong> you get words sorted in that alphabet. Compare neighbours: only the <em>first</em> different letter tells you anything.</li>
 <li><strong>The observation:</strong> each such pair is an arrow, so this is a <a href="#graphs">topological sort</a>.</li>
 <li><strong>What decides it:</strong> the edge cases. A cycle means no answer. A longer word before its own prefix means no answer. Letters with no arrows still have to appear.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict, deque
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import defaultdict, deque
 
 def trapped_water(h):
     l, r, left, right, total = 0, len(h) - 1, 0, 0, 0
@@ -93,7 +94,7 @@ def alien_order(words):
             if not need[d]:
                 q.append(d)
     return "".join(out) if len(out) == len(need) else ""      # shorter means a cycle</code></pre></div>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>You've seen this exact problem before. Do you say so?</summary><div>Yes, briefly. "I've seen something close to this. Shall I go on, or would you prefer another?" Interviewers usually let you continue, and they notice when someone pretends to discover an answer. Then explain why each step works, because that's what they'll judge.</div></details>
 <details><summary>You can only find the brute force. What now?</summary><div>Write it, correctly and tidily, unless you're asked not to. A working slow solution scores better than an unfinished fast one. While you test it, say which line costs most and what you'd need to avoid it. That often leads to the idea, or to a hint.</div></details>
 </div>

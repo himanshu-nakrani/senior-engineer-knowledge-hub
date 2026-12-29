@@ -1,27 +1,29 @@
 title: Video streaming
 about: Encoding, CDNs and adaptive quality
+short: Split each video into short pieces at several qualities, and store them close to viewers. The player picks the quality piece by piece, based on its connection. Most of the cost is in sending data, not storing it.
 level: Senior
 ---
 <p><strong>Requirements:</strong> creators upload video; viewers watch on any device and any network; playback starts within two seconds and rarely pauses. 500 hours of video uploaded a minute; 100 million hours watched a day.</p>
 <p><strong>Estimates:</strong> 100 million hours a day averages 4.2 million people watching at once. At 3 Mbps each, that's about 12.5 Tbps leaving your network. No data centre serves that directly, so <strong>this is a <abbr title="content delivery network: copies of your files near users">CDN</abbr> problem first</strong>. Uploads: 500 hours a minute at 2 GB an hour is 1 TB a minute, or 1.4 PB a day before any copies.</p>
-<h4>Upload and processing</h4>
+<h2>Upload and processing</h2>
 <ol>
 <li>The client uploads chunks straight to object storage with presigned URLs, so a dropped connection resumes.</li>
 <li>An event starts a workflow: check the file, split it into segments of a few seconds, and transcode the segments <strong>in parallel</strong> on many workers.</li>
-<li>Each segment is produced at several qualities (the <em>bitrate ladder</em>), for example 240p at 0.3 Mbps up to 1080p at 5 Mbps, and in more than one codec.</li>
+<li>Each segment is produced at several qualities, called the <em>bitrate ladder</em>. An example runs from 240p at 0.3 Mbps up to 1080p at 5 Mbps. Each is made in more than one codec.</li>
 <li>Alongside: thumbnails, captions, copyright matching and safety checks.</li>
 <li>Write a <strong>manifest</strong> listing every quality and segment, then mark the video ready. Publish the low qualities first so it can be watched within a minute or two.</li>
 </ol>
-<h4>Playback</h4>
-<p>The player downloads the manifest (<abbr title="HTTP Live Streaming">HLS</abbr> or <abbr title="Dynamic Adaptive Streaming over HTTP">DASH</abbr>), then fetches segments one after another over ordinary HTTP. After each one it looks at how fast it arrived and how full the buffer is, and picks the quality for the next. This is <strong>adaptive bitrate</strong>: the client decides, and the server only hosts files. Because segments are plain cacheable files, a CDN handles nearly all traffic.</p>
-<h4>Where the money goes</h4>
+<h2>Playback</h2>
+<p>The player downloads the manifest (<abbr title="HTTP Live Streaming">HLS</abbr> or <abbr title="Dynamic Adaptive Streaming over HTTP">DASH</abbr>), then fetches segments one after another over ordinary HTTP. After each one it looks at how fast it arrived and how full the buffer is, and picks the quality for the next.</p>
+<p>This is <strong>adaptive bitrate</strong>: the client decides, and the server only hosts files. Because segments are plain cacheable files, a CDN handles nearly all traffic.</p>
+<h2>Where the money goes</h2>
 <ul>
-<li><strong>Popular and rare are different systems.</strong> A small share of videos gets most of the views: push those to the edge ahead of time and spend extra compute to encode them well. The long tail is rarely watched, so store fewer versions in cheaper storage and transcode the rest on demand.</li>
+<li><strong>Popular and rare are different systems.</strong> A small share of videos gets most of the views. Push those to the edge ahead of time, and spend extra compute to encode them well. The long tail is rarely watched, so store fewer versions in cheaper storage and transcode the rest on demand.</li>
 <li><strong>Newer codecs</strong> (AV1) use noticeably less bandwidth for the same picture but take far more compute to encode. Worth it only for videos with many views.</li>
 </ul>
-<h4>Counting views</h4>
+<h2>Counting views</h2>
 <p>Players send events every few seconds to a log. A stream job removes duplicates and bots and updates approximate counters quickly. A batch job produces the exact numbers used for paying creators. Two pipelines, because the two uses need different accuracy.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>How is live streaming different?</summary><div>There's no time to prepare. The encoder produces segments as the event happens, so delay is roughly segment length times the number buffered: around 10–30 seconds with ordinary segments, and a few seconds with low-latency modes that send partial segments. Everyone also wants the same newest segment at the same moment, so the CDN must combine identical requests into one fetch from the origin.</div></details>
 <details><summary>Viewers in one city report constant buffering. How do you investigate?</summary><div>Split the client metrics (rebuffering, start time, chosen bitrate) by city, internet provider, CDN location, device and app version. If one provider or edge location stands out, steer traffic to another CDN. If it's one app version, look at the player's quality logic. If everything is slow everywhere, check cache hit rate at the edge.</div></details>
 </div>

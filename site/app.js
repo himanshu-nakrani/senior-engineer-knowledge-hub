@@ -13,7 +13,7 @@
     return a;
   };
   const root = document.documentElement,
-    lessons = $$('details.t'),
+    lessons = $$('.t'),
     parts = $$('section.part');
   const core = lessons.filter((d) => !d.classList.contains('ref')); // reference pages don't count towards progress
   const title = (d) => $('.tt', d).textContent,
@@ -70,7 +70,7 @@
           ends();
           seen = [];
           head = c;
-        } else if (c.matches('details.t') && on(c)) seen.push(c);
+        } else if (c.matches('.t') && on(c)) seen.push(c);
       }
       if (head) head.hidden = !seen.length;
       ends();
@@ -112,6 +112,7 @@
       }
     }
     $('#count').textContent = `${k} of ${mine.length} done`;
+    $('#prog').setAttribute('aria-label', `${k} of ${mine.length} lessons done. Open the next one`);
     $('#prog').style.setProperty('--p', (100 * k) / mine.length);
     $('#prog').href = '#' + (first?.id || 'p17');
     const go = $('.go');
@@ -196,10 +197,15 @@
     route = r;
     save('sefg-route', r);
     paint();
+    say(`${$('.pick [data-r="' + r + '"] b').textContent} route. ${$('#count').textContent}.`);
     drawSign();
     drawNav();
     pager();
-    if (bankBox.open) fillBank();
+    if (cur === bankBox) fillBank();
+  }
+  // read out by screen readers, never shown
+  function say(words) {
+    $('#said').textContent = words;
   }
   for (const b of $$('[data-r]')) b.addEventListener('click', () => setRoute(b.dataset.r));
   function marker(d) {
@@ -212,6 +218,9 @@
       done.has(d.id) ? done.delete(d.id) : done.add(d.id);
       save('sefg-done', [...done]);
       paint();
+      say(
+        `${title(d)}: ${done.has(d.id) ? 'done' : 'not done'}. ${$('#count').textContent} on your route.`,
+      );
       drawStrip();
       drawNav();
     };
@@ -234,17 +243,11 @@
   function drawStrip() {
     const old = $('.strip', board);
     if (!cur || cur.classList.contains('ref')) return old?.remove();
+    // a picture of where you are. The links themselves are in the list of lessons and at the end of the page
     const ol = el('ol', 'strip');
-    ol.setAttribute('aria-label', 'Lessons in this part');
-    for (const d of inPart(here, cur)) {
-      const li = el('li'),
-        a = link(d.id, done.has(d.id) ? 'ok' : '');
-      a.title = title(d);
-      a.setAttribute('aria-label', title(d) + (done.has(d.id) ? ', done' : ''));
-      if (d === cur) a.setAttribute('aria-current', 'page');
-      li.append(a);
-      ol.append(li);
-    }
+    ol.setAttribute('aria-hidden', 'true');
+    for (const d of inPart(here, cur))
+      ol.append(el('li', (done.has(d.id) ? 'ok' : '') + (d === cur ? ' at' : '')));
     if (ol.children.length < 2) return old?.remove();
     old ? old.replaceWith(ol) : board.append(ol);
   }
@@ -346,7 +349,7 @@
   }
   let heads = [];
   function drawToc() {
-    heads = cur ? $$('.body h4', cur).filter((h) => !h.closest('.qa')) : [];
+    heads = cur ? $$('.body h2', cur).filter((h) => !h.closest('.qa')) : [];
     const ok = heads.length > 2;
     root.classList.toggle('has-toc', ok);
     toc.replaceChildren();
@@ -359,7 +362,11 @@
       const li = el('li'),
         b = el('button', '', h.textContent);
       b.type = 'button';
-      b.onclick = () => h.scrollIntoView();
+      b.onclick = () => {
+        h.tabIndex = -1;
+        h.scrollIntoView();
+        h.focus({ preventScroll: true });
+      };
       li.append(b);
       ol.append(li);
     }
@@ -420,22 +427,17 @@
       id = decodeURIComponent(location.hash.slice(1));
     } catch {}
     const t = id ? document.getElementById(id) : null,
-      d = t?.closest('details.t') || null,
+      d = t?.closest('.t') || null,
       p = t?.closest('section.part') || null;
     key = d || p ? id : '';
-    if (cur && cur !== d) {
-      cur.open = false;
-      $('.end', cur)?.remove();
-    }
+    if (cur && cur !== d) $('.end', cur)?.remove();
     cur?.classList.remove('cur');
     here?.classList.remove('cur');
     cur = d;
     here = p;
     p?.classList.add('cur');
-    if (d) {
-      d.classList.add('cur');
-      d.open = true;
-    }
+    d?.classList.add('cur');
+    if (d === bankBox && bank.dataset.r !== route) fillBank();
     root.dataset.view = d ? 'lesson' : p ? 'part' : 'home';
     pager();
     paint();
@@ -451,12 +453,14 @@
       scrollTo(0, to);
       if (to) requestAnimationFrame(() => scrollTo(0, to));
     }
-    if (byLink) (d || p ? $('h1', board) : $('#home h1')).focus({ preventScroll: true });
+    if (byLink) heading().focus({ preventScroll: true });
     byLink = false;
     y = scrollY;
     onScroll();
+    scrollers();
     document.dispatchEvent(new CustomEvent('hub:show', { detail: { lesson: cur, part: here } }));
   }
+  const heading = () => $('h1', cur || here ? board : $('#home'));
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function go() {
     if (!byLink) ys.set(key, y); // before the browser's own jump moves the page
@@ -477,10 +481,17 @@
     { passive: true },
   );
   addEventListener('resize', onScroll);
-  matchMedia('(min-width: 1200px)').addEventListener('change', () => drive(upNext()[0]));
+  matchMedia('(min-width: 75em)').addEventListener('change', () => drive(upNext()[0]));
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (a.matches('.skip')) {
+      e.preventDefault();
+      const list = a.getAttribute('href') === '#nav';
+      if (list && !nav.getClientRects().length) menu.click();
+      (list ? $('[aria-current=page]', nav) || $('a', nav) : heading()).focus();
+      return;
+    }
     shut();
     ys.set(key, scrollY);
     byLink = true;
@@ -489,33 +500,50 @@
       go();
     }
   });
-  // In a part's list the whole row is a link, so the summary itself shouldn't fold open or take focus.
-  for (const d of lessons) {
-    const s = $('summary', d);
-    s.tabIndex = -1;
-    s.addEventListener('click', (e) => {
-      if (!e.target.closest('a')) e.preventDefault();
-    });
+
+  /* wide code, tables and drawings scroll sideways, so they need to be reachable by keyboard */
+  function scrollers() {
+    if (!cur) return;
+    for (const e of $$('pre, .tw, .fg', cur)) {
+      const wide = e.scrollWidth > e.clientWidth + 1;
+      if (wide === (e.tabIndex === 0)) continue;
+      if (!wide) {
+        e.removeAttribute('tabindex');
+        continue;
+      }
+      const what = e.matches('pre') ? 'Code' : e.matches('.fg') ? 'Diagram' : 'Table';
+      e.tabIndex = 0;
+      e.setAttribute('role', 'group');
+      e.setAttribute('aria-label', `${what}, scrolls sideways`);
+    }
   }
+  new ResizeObserver(scrollers).observe($('#lessons'));
 
   /* contents panel on small screens */
   const nav = $('#nav'),
     menu = $('#menu');
+  const behind = $$('#home, #sign, #lessons, #toc, footer');
   menu.onclick = () => {
-    const o = nav.classList.toggle('on');
-    if (o && root.dataset.view === 'home') $('.shell').style.display = 'block';
-    menu.setAttribute('aria-expanded', o);
-    menu.textContent = o ? 'Close' : 'Contents';
-    document.body.style.overflow = o ? 'hidden' : '';
-    if (!o) $('.shell').style.display = '';
+    if (nav.classList.contains('on')) return shut();
+    nav.classList.add('on');
+    if (root.dataset.view === 'home') $('.shell').style.display = 'block';
+    menu.setAttribute('aria-expanded', true);
+    menu.textContent = 'Close';
+    document.body.style.overflow = 'hidden';
+    for (const e of behind) e.inert = true;
+    ($('[aria-current=page]', nav) || $('[aria-current=true]', nav) || $('a', nav)).focus();
   };
   function shut() {
+    if (!nav.classList.contains('on')) return;
     nav.classList.remove('on');
     $('.shell').style.display = '';
     menu.setAttribute('aria-expanded', false);
     menu.textContent = 'Contents';
     document.body.style.overflow = '';
+    for (const e of behind) e.inert = false;
   }
+  // a wider window shows the list beside the text, so the panel is no longer needed
+  matchMedia('(min-width: 60em)').addEventListener('change', shut);
 
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && nav.classList.contains('on')) {
@@ -524,21 +552,36 @@
     }
   });
 
-  /* theme: follow the device until the reader picks one */
-  const themes = ['auto', 'light', 'dark'];
-  const themeButton = $('#theme');
-  function setTheme(name) {
-    if (name === 'auto') delete root.dataset.theme;
-    else root.dataset.theme = name;
-    root.dataset.themeChoice = name;
-    save('sefg-theme', name);
-    const words = { auto: 'same as your device', light: 'light', dark: 'dark' };
-    themeButton.setAttribute('aria-label', `Theme: ${words[name]}. Change it`);
-    themeButton.title = `Theme: ${words[name]}`;
+  /* reading settings: the script in <head> sets them on the next visit, before the first paint */
+  const read = $('#read');
+  const NAME = ['theme', 'contrast', 'size', 'space', 'font'];
+  function set(name, value) {
+    if (value === 'auto') delete root.dataset[name];
+    else root.dataset[name] = value;
+    save('sefg-' + name, value);
+    if (name === 'font' && value === 'clear' && !$('#clear')) {
+      const l = el('link');
+      l.id = 'clear';
+      l.rel = 'stylesheet';
+      l.href =
+        'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400..800;1,400..800&display=swap';
+      document.head.append(l);
+    }
+    const r = $(`input[name=${name}][value=${value}]`, read);
+    if (r) r.checked = true;
   }
-  themeButton.onclick = () =>
-    setTheme(themes[(themes.indexOf(root.dataset.themeChoice ?? 'auto') + 1) % themes.length]);
-  setTheme(themes.includes(load('sefg-theme', 'auto')) ? load('sefg-theme', 'auto') : 'auto');
+  for (const n of NAME) {
+    const v = load('sefg-' + n, 'auto');
+    set(n, $(`input[name=${n}][value="${CSS.escape(String(v))}"]`, read) ? v : 'auto');
+  }
+  read.addEventListener('change', (e) => set(e.target.name, e.target.value));
+  read.addEventListener('toggle', (e) => {
+    if (e.newState === 'open') $('input:checked', read).focus();
+  });
+  $('#read-reset').onclick = () => {
+    for (const n of NAME) set(n, 'auto');
+    say('Reading settings are back to standard.');
+  };
 
   /* a copy button on every code sample. The colours come from ui/src/code.js */
   for (const pre of $$('pre[data-lang]')) {
@@ -565,15 +608,18 @@
 
   /* a short form such as TTL opens in place */
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('abbr[title]');
-    if (a) a.classList.toggle('on');
+    const a = e.target.closest('.ab');
+    if (!a) return;
+    const open = a.getAttribute('aria-expanded') !== 'true';
+    a.setAttribute('aria-expanded', open);
+    a.nextElementSibling.hidden = !open;
   });
 
   /* glossary and company filters */
   for (const q of $$('.find input[type=search]'))
     q.addEventListener('input', () => {
       const w = q.value.trim().toLowerCase();
-      for (const x of $$('.gl>div', q.closest('details')))
+      for (const x of $$('.gl>div', q.closest('.t')))
         x.hidden = !!w && !x.textContent.toLowerCase().includes(w);
     });
 
@@ -691,7 +737,7 @@
     zero.textContent = 'Reset';
     say.setAttribute('role', 'status');
     bar.append(out, go, zero, say);
-    $('h4', m).after(bar);
+    $('h2', m).after(bar);
     show();
   }
 
@@ -760,10 +806,6 @@
     bank.dataset.r = route;
     show();
   }
-  bankBox.addEventListener('toggle', () => {
-    if (bankBox.open && bank.dataset.r !== route) fillBank();
-  });
-
   window.hub = {
     lessons,
     core,
@@ -779,6 +821,7 @@
     save,
     setRoute,
     show,
+    set,
     get route() {
       return route;
     },

@@ -1,5 +1,6 @@
 title: Time, clocks and ordering
 about: Why timestamps lie, and what to use instead
+short: Clocks on different machines never agree exactly, so timestamps can't tell you what really came first. Use a counter, a version number or one leader to put events in order. Keep clocks for display and for measuring.
 level: Senior
 ---
 <ul>
@@ -9,9 +10,10 @@ level: Senior
 <li><strong>Vector clock:</strong> one counter per node; can tell whether two events are ordered or concurrent (a conflict). Used in Dynamo-style stores.</li>
 <li><strong>Hybrid logical clocks</strong> combine physical time with a logical counter (CockroachDB). <strong>TrueTime</strong> (Spanner) exposes clock uncertainty and waits it out to get global ordering.</li>
 </ul>
-<h4>Making unique IDs without asking anyone</h4>
-<p>A <strong>Snowflake</strong> ID packs 64 bits: a timestamp in milliseconds (41 bits), a machine number (10 bits) and a counter (12 bits). Each of 1,024 machines can make 4,096 IDs per millisecond, and IDs sort roughly by time. The weak point is the clock: if it jumps backwards you could repeat IDs. A generator either waits until time catches up or, like this one, carries on from the last time it used.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import threading, time
+<h2>Making unique IDs without asking anyone</h2>
+<p>A <strong>Snowflake</strong> ID packs 64 bits: a timestamp in milliseconds (41 bits), a machine number (10 bits) and a counter (12 bits). Each of 1,024 machines can make 4,096 IDs per millisecond, and IDs sort roughly by time.</p>
+<p>The weak point is the clock: if it jumps backwards you could repeat IDs. A generator either waits until time catches up or, like this one, carries on from the last time it used.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import threading, time
 
 class Snowflake:
     EPOCH = 1_700_000_000_000
@@ -25,6 +27,6 @@ class Snowflake:
             if now == self.last and self.seq == 0:  # 4,096 used up in this millisecond
                 now += 1
             self.last = now
-            return (now - self.EPOCH) &lt;&lt; 22 | self.machine &lt;&lt; 12 | self.seq</code></pre></div><h4>Interview question</h4><div class="qa">
+            return (now - self.EPOCH) &lt;&lt; 22 | self.machine &lt;&lt; 12 | self.seq</code></pre></div><h2>Interview question</h2><div class="qa">
 <details><summary>Two servers log events with timestamps 3 ms apart. Which came first?</summary><div>You can't say from the timestamps alone, because well-run servers can disagree by a few milliseconds. If you need order, take it from something shared: a sequence in one database, a partition offset, or a logical clock passed along with the request.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Draw three nodes exchanging four messages and label every event with its Lamport clock, then with its vector clock. Find one pair of concurrent events.</p></aside>

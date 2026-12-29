@@ -1,9 +1,10 @@
 title: String matching and palindromes
 about: KMP explained, and four kinds of palindrome question
+short: Most string problems are sliding window, hashing or DP. Two ideas are special to strings: KMP, which never rereads the text, and growing palindromes outwards from their middle.
 level: Core to senior
 ---
 <p>Most string questions are really sliding window, hashing or <abbr title="dynamic programming">DP</abbr>. Two ideas are special to strings, and both rest on the same insight: when something fails, don't throw away what you already know.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def prefix_table(p):
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def prefix_table(p):
     """t[i]: length of the longest proper prefix of p that also ends at i."""
     t, k = [0] * len(p), 0
     for i in range(1, len(p)):
@@ -32,19 +33,19 @@ def longest_palindrome(s):                            # grow outwards from 2n - 
             if r - l - 1 &gt; len(best):
                 best = s[l + 1:r]
     return best</code></pre></div>
-<h4>Why KMP never moves back in the text</h4>
+<h2>Why KMP never moves back in the text</h2>
 <p>You've matched <code>abab</code> and the next letter is wrong. You don't need to start again: you know the last two letters are <code>ab</code>, which is also how the pattern starts. The table stores exactly that, the longest beginning that's also an ending. So the text is read once, and the total cost is O(n + m).</p>
 <p>The table is useful alone. If the pattern has length n and <code>n - t[-1]</code> divides n, the string is a repeated block of that length: <code>abcabcabc</code> gives 9 − 6 = 3.</p>
-<h4>Palindromes</h4>
+<h2>Palindromes</h2>
 <ul>
 <li><strong>Is it one?</strong> Two pointers from the ends.</li>
 <li><strong>Longest inside a string?</strong> Grow from each centre, O(n²), which is fast enough for a few thousand letters. Manacher's algorithm does it in O(n). Knowing it exists is enough.</li>
 <li><strong>Longest subsequence?</strong> Two-sequence DP against the reversed string.</li>
 <li><strong>Fewest cuts, or all ways to split?</strong> Mark which ranges are palindromes first, then DP or backtracking.</li>
 </ul>
-<h4>Details that catch people</h4>
+<h2>Details that catch people</h2>
 <p>Ask about capital letters, spaces and characters outside English. In Python, joining with <code>"".join(parts)</code> is linear, while <code>s += c</code> in a loop can be quadratic. A window over letters needs only 26 counters, so comparing two of them is constant time.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Find all start positions where an anagram of a pattern occurs in a text.</summary><div>A window as long as the pattern, with letter counts. Keep one number: how many letters currently have the right count. Moving the window changes two letters, so each step is constant time and the whole is O(n). Sorting each window would also work, at O(n × m log m).</div></details>
 <details><summary>How does a text editor search for a word in a large file?</summary><div>For a single word, a method that skips ahead: compare from the end of the pattern, and when a letter doesn't occur in it, jump the whole length. That's the idea in Boyer-Moore, and longer words make it faster. For many searches over the same text, build an index instead.</div></details>
 </div>

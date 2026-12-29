@@ -1,5 +1,6 @@
 title: Testing that catches real bugs
 about: What to test at each level, and what to leave out
+short: Good tests catch real mistakes and don't break when you tidy the code. Write many fast unit tests, some tests against a real database, and very few full-system ones. Test behaviour, not how it's built inside.
 level: Core to senior
 ---
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Layer</th><th scope="col">Tests</th><th scope="col">Speed</th><th scope="col">Catches</th></tr></thead><tbody>
@@ -8,7 +9,7 @@ level: Core to senior
 <tr><td>Contract</td><td data-l="Tests">API shape between two services</td><td data-l="Speed">fast</td><td data-l="Catches">Breaking changes between teams</td></tr>
 <tr><td>End to end</td><td data-l="Tests">Whole system like a user</td><td data-l="Speed">minutes</td><td data-l="Catches">Wiring and flows; keep few</td></tr>
 </tbody></table></div>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># pytest: arrange, act, assert; parametrise edge cases
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># pytest: arrange, act, assert; parametrise edge cases
 import pytest
 
 # 179.82 rounds to 180
@@ -32,7 +33,7 @@ class FakeRepo:
 <li><strong>Coverage</strong> shows what is untested, not that tested code is right.</li>
 <li><strong>TDD:</strong> write a failing test, make it pass simply, refactor. Useful for tricky logic and bug fixes (write the test that reproduces the bug first).</li>
 </ul>
-<h4>Which kind of stand-in?</h4>
+<h2>Which kind of stand-in?</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Double</th><th scope="col">What it does</th><th scope="col">Good for</th></tr></thead><tbody>
 <tr><td>Stub</td><td data-l="What it does">Returns fixed answers</td><td data-l="Good for">Forcing a path: "the gateway says declined"</td></tr>
 <tr><td>Fake</td><td data-l="What it does">A small working version</td><td data-l="Good for">Repositories, clocks, queues</td></tr>
@@ -40,7 +41,7 @@ class FakeRepo:
 <tr><td>Mock</td><td data-l="What it does">Fails unless called as scripted</td><td data-l="Good for">Protocols where the call itself is the point</td></tr>
 </tbody></table></div>
 <p><strong>Inject the clock.</strong> Pass <code>now</code> in as a parameter or a small clock object. Tests for expiry, retries and month-ends then run instantly and never fail at midnight.</p>
-<p><strong>Is the suite any good?</strong> Mutation testing makes small changes to your code, such as <code>&lt;</code> to <code>&lt;=</code>, and checks that a test fails. A mutant that survives is a line your tests run but don't check. Coverage can't tell you that.</p><h4>Interview questions</h4><div class="qa">
+<p><strong>Is the suite any good?</strong> Mutation testing makes small changes to your code, such as <code>&lt;</code> to <code>&lt;=</code>, and checks that a test fails. A mutant that survives is a line your tests run but don't check. Coverage can't tell you that.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>How do you test code that calls an LLM?</summary><div>Unit-test the code around it with a fake model that returns fixed outputs. Test prompt quality separately with an evaluation set and scoring (<a href="#p14">Part 14</a>). Record and replay real responses for integration tests so CI is fast and deterministic.</div></details>
 <details><summary>The test suite takes 40 minutes. What do you do?</summary><div>Measure which tests take the time; usually a few percent take most of it. Run tests in parallel with isolated data, reuse one database container and roll back transactions between tests, move logic checks from end-to-end down to unit level, and run only affected tests on each push with the full suite before merge.</div></details>
 </div>

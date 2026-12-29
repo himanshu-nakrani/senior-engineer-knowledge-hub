@@ -1,9 +1,10 @@
 title: Reasoning models and mixture of experts
 about: Where the cost moved, and how to use each
+short: Reasoning models think before they answer, so you pay in time and tokens. Mixture-of-experts models hold a lot of knowledge but use only part of it for each token. Use both where your tests show they help.
 level: AI
 ---
 <p>Three ideas shape most current large models. Each one moves a cost from one place to another, and knowing where it went tells you how to use them.</p>
-<h4>Reasoning models: paying for thinking at answer time</h4>
+<h2>Reasoning models: paying for thinking at answer time</h2>
 <p>These models write a long private chain of thought before the answer. They were trained with reinforcement learning on problems whose answers can be checked, so they've learned to plan, try something, notice a mistake and go back.</p>
 <ul>
 <li><strong>Use them</strong> for multi-step problems: hard debugging, planning, maths, agents that have to recover from errors.</li>
@@ -13,7 +14,7 @@ level: AI
 <li><strong>Thinking tokens cost money</strong> and are usually billed as output even when you can't see them. A 200-word answer can follow 5,000 tokens of thought.</li>
 </ul>
 <p>Don't treat the visible reasoning as proof. Research has shown that the written explanation can leave out what really drove the answer. Check the result, not the story.</p>
-<h4>Mixture of experts: big in memory, small in motion</h4>
+<h2>Mixture of experts: big in memory, small in motion</h2>
 <p>Each layer has many <abbr title="multi-layer perceptron: a plain feed-forward network">MLP</abbr> blocks ("experts") and a small router sends each token to a few of them. DeepSeek-V3, for example, has 671 billion parameters but uses about 37 billion for any one token.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Question</th><th scope="col">Dense model</th><th scope="col">Mixture of experts</th></tr></thead><tbody>
 <tr><td>Memory needed</td><td data-l="Dense model">All parameters</td><td data-l="Mixture of experts">All parameters, so it needs many GPUs</td></tr>
@@ -21,7 +22,7 @@ level: AI
 <tr><td>Best when</td><td data-l="Dense model">Low traffic, small hardware</td><td data-l="Mixture of experts">High traffic that keeps every expert busy</td></tr>
 <tr><td>Extra difficulty</td><td data-l="Dense model">None</td><td data-l="Mixture of experts">Balancing load across experts; fast links between GPUs</td></tr>
 </tbody></table></div>
-<h4>Long context: allowed isn't the same as used well</h4>
+<h2>Long context: allowed isn't the same as used well</h2>
 <p>A million-token window means the model accepts that much, not that it reads it all equally well. Finding one planted sentence is easy; combining facts scattered across 500 pages is much harder, and quality often falls well before the limit. Cost and delay grow with every token too.</p>
 <ul>
 <li>Test at the length you'll really use, with facts placed at the start, middle and end.</li>
@@ -29,7 +30,7 @@ level: AI
 <li>Cache the long, stable part so follow-up questions are cheap.</li>
 <li>For a long-running agent, clear old tool results and keep notes outside the window. A shorter, cleaner context usually beats a fuller one.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Would you use a reasoning model for a customer support bot?</summary><div>Not for every message. Use a fast model for the ordinary conversation and send only the hard cases to a reasoning model: conflicting policies, multi-step refunds, or a failed first attempt. Measure resolved conversations per rupee. Tell the user you're checking something, because ten silent seconds feels broken.</div></details>
 <details><summary>A 400B mixture-of-experts model is cheaper through an API than a 70B dense one. How?</summary><div>Price follows work per token and how busy the hardware is. If the larger model activates 20–40B parameters per token, it reads less memory for each one than the 70B does. The provider spreads the cost of holding all 400B across many customers. Running it yourself for a small team would lose that advantage.</div></details>
 </div>

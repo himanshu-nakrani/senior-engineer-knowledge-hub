@@ -1,9 +1,10 @@
 title: Collaborative editor
 about: Many people typing in one document
+short: When several people type in one document, send small changes rather than the whole text. A server puts the changes in order and adjusts them so that everyone ends with the same document. Cursors can be sent and forgotten.
 level: Senior
 ---
 <p><strong>Requirements:</strong> up to 100 people type in one document and see each other's changes within 200 ms. It keeps working offline for a while. Nobody's text disappears.</p>
-<h4>The problem in one example</h4>
+<h2>The problem in one example</h2>
 <p>The text is "cat". Asha inserts "s" at position 3. At the same moment, Ravi inserts "the " at position 0. If Ravi's screen applies Asha's change as it was sent, he gets "thes cat". Positions went out of date while the message was travelling.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">Operational transformation</th><th scope="col">CRDT</th></tr></thead><tbody>
 <tr><td>Idea</td><td data-l="Operational transformation">Adjust each incoming change for the ones you've already applied: 3 becomes 7</td><td data-l="CRDT">Give every letter a permanent ID. "After letter X" never goes out of date</td></tr>
@@ -11,22 +12,22 @@ level: Senior
 <tr><td>Costs</td><td data-l="Operational transformation">Difficult rules for each pair of operations</td><td data-l="CRDT">Extra data for each letter, and for deleted ones</td></tr>
 <tr><td>Choose it when</td><td data-l="Operational transformation">You always have a server</td><td data-l="CRDT">Offline or peer-to-peer matters, or you use a library such as Yjs</td></tr>
 </tbody></table></div>
-<h4>Architecture</h4>
+<h2>Architecture</h2>
 <ol>
 <li>Everybody editing a document connects to <strong>the same server process</strong> through a WebSocket. A router finds it by document ID.</li>
 <li>That process gives each change a number, saves it to a log, and sends it to the others.</li>
-<li>Every few hundred changes it saves a snapshot, so opening a document is the latest snapshot plus a few changes, and not two years of typing.</li>
+<li>Every few hundred changes it saves a snapshot. Opening a document then means loading the latest snapshot plus a few changes, not two years of typing.</li>
 <li>If the process dies, another takes over with a <a href="#consensus-leader-election-locks">lease</a>, loads the snapshot and the log, and clients reconnect with the last number they saw.</li>
 </ol>
 <p>Load is easy to split, because documents don't depend on each other. The limit is one very busy document, not a million quiet ones.</p>
-<h4>Smaller parts that get asked about</h4>
+<h2>Smaller parts that get asked about</h2>
 <ul>
 <li><strong>Your own typing</strong> appears at once. You send it in the background and correct the position if needed.</li>
 <li><strong>Cursors and names</strong> are sent but never saved. Losing one doesn't matter.</li>
 <li><strong>Undo</strong> means <em>my</em> last change, not the last one by anybody.</li>
 <li><strong>Permissions</strong> are checked for every change, not only when opening.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>5,000 people open the same document during a company meeting. What happens?</summary><div>Editing doesn't scale to that, but almost all of them only read. Give editors the live connection. Readers get changes grouped every second or two through ordinary fan-out servers, and the page itself comes from a cache. Show "and 4,900 others" and don't send their cursors.</div></details>
 <details><summary>Does merging changes automatically mean the result makes sense?</summary><div>No. It means everyone sees the same text. If two people rewrite one sentence, you may get both versions mixed together. That's a matter for people: show who changed what, keep history, and offer comments. A merge rule guarantees agreement, not meaning.</div></details>
 </div>

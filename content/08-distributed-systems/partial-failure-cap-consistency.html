@@ -1,12 +1,14 @@
 title: Partial failure, CAP and consistency
 about: What you can promise when some machines don't answer
+short: When a call to another machine times out, you can't tell whether it worked. During a network split you must choose between refusing some requests and giving stale answers. Choose for each feature, not for the whole system.
 level: Senior
 ---
 <p><strong>The fallacies of distributed computing</strong> are eight false assumptions. Four are that the network is reliable, fast, unlimited and secure. The others are that its shape never changes, that one person runs it, that sending data is free, and that all its parts are alike.</p>
 <p>A call to another service has three outcomes, not two: success, failure, and <strong>unknown</strong> (timeout). With unknown, the request may or may not have happened. This is why idempotency matters everywhere.</p>
-<h4>CAP and PACELC</h4>
-<p><strong>CAP:</strong> during a network <em>partition</em>, a system must choose between <em>consistency</em> (every read sees the latest write, or errors) and <em>availability</em> (every request gets a non-error response, maybe stale). Partitions aren't optional, so the real choice is CP or AP during failures. <strong>PACELC</strong> adds: <em>else</em>, when there's no partition, you trade <em>latency</em> against <em>consistency</em>. Example: DynamoDB and Cassandra choose availability and latency by default (written PA/EL). Spanner and etcd choose consistency both times (PC/EC).</p>
-<h4>Consistency models, strongest to weakest</h4>
+<h2>CAP and PACELC</h2>
+<p><strong>CAP:</strong> during a network <em>partition</em>, a system must choose one of two things. <em>Consistency</em> means every read sees the latest write, or fails. <em>Availability</em> means every request gets an answer, though it may be stale. Partitions aren't optional, so the real choice is CP or AP during failures. </p>
+<p><strong>PACELC</strong> adds: <em>else</em>, when there's no partition, you trade <em>latency</em> against <em>consistency</em>. Example: DynamoDB and Cassandra choose availability and latency by default (written PA/EL). Spanner and etcd choose consistency both times (PC/EC).</p>
+<h2>Consistency models, strongest to weakest</h2>
 <ul>
 <li><strong>Linearisable:</strong> behaves like a single copy; once a write completes, every later read sees it. Needed for locks, leader election, unique usernames.</li>
 <li><strong>Sequential:</strong> everyone sees the same order, but not necessarily real-time.</li>
@@ -14,7 +16,7 @@ level: Senior
 <li><strong>Read-your-writes, monotonic reads:</strong> session guarantees for one user.</li>
 <li><strong>Eventual:</strong> replicas converge if writes stop. Fine for likes, view counts, feeds.</li>
 </ul>
-<h4>The same feature under each model</h4>
+<h2>The same feature under each model</h2>
 <p>Asha changes her profile name, then refreshes.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Model</th><th scope="col">What Asha sees</th><th scope="col">What her friend sees</th></tr></thead><tbody>
 <tr><td>Linearisable</td><td data-l="What Asha sees">The new name, always</td><td data-l="What her friend sees">The new name, from the instant her save returned</td></tr>
@@ -22,7 +24,7 @@ level: Senior
 <tr><td>Monotonic reads</td><td data-l="What Asha sees">Never new, then old again</td><td data-l="What her friend sees">The same guarantee, separately</td></tr>
 <tr><td>Eventual</td><td data-l="What Asha sees">Possibly the old name after refreshing</td><td data-l="What her friend sees">Whatever the nearest replica has</td></tr>
 </tbody></table></div>
-<p>Most products need read-your-writes for the person acting and eventual for everyone else. That's far cheaper than making everything linearisable, and users can't tell the difference.</p><h4>Interview questions</h4><div class="qa">
+<p>Most products need read-your-writes for the person acting and eventual for everyone else. That's far cheaper than making everything linearisable, and users can't tell the difference.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Is a single Postgres server CP or AP?</summary><div>Neither label fits a single node, since CAP is about replicated data during a partition. Once you add an asynchronous replica and read from it, you've chosen to serve possibly stale reads. A good answer names the guarantee each query needs instead of labelling the product.</div></details>
 <details><summary>Linearisable and serialisable: what's the difference?</summary><div>Linearisable is about one object and real time: after a write finishes, everyone sees it. Serialisable is about transactions over many objects: the result matches some one-at-a-time order, though not necessarily the real-time one. Strict serialisability is both, and it's what Spanner provides.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Classify five features you use every day (a like count, a bank balance, a username sign-up) by the weakest consistency model each can live with.</p></aside>

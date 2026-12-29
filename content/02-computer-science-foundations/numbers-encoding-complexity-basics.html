@@ -1,5 +1,6 @@
 title: Numbers, encoding and complexity
 about: Floats, Unicode and big-O, with the traps in each
+short: Computers store numbers and text with limits. Fractions get rounded, integers overflow, and one visible character can take several bytes. Use integers for money, UTC for past events, and big-O to compare how costs grow.
 level: Core
 ---
 <ul>
@@ -17,17 +18,17 @@ level: Core
 <tr><td>≤ 10⁶</td><td>O(n log n) or O(n)</td></tr>
 <tr><td>&gt; 10⁸</td><td>O(log n) or O(1), maths</td></tr>
 </tbody></table></div>
-<h4>Inside a floating-point number</h4>
+<h2>Inside a floating-point number</h2>
 <p>A 64-bit double has 1 sign bit, 11 exponent bits and 52 fraction bits. That gives about 15–17 significant decimal digits at any scale. Two consequences are worth knowing:</p>
 <ul>
 <li><strong>Integers are exact only up to 2⁵³</strong> (about 9 × 10¹⁵). JavaScript numbers are doubles, so a 64-bit database ID sent as a JSON number can change in the browser. Send large IDs as strings.</li>
 <li><strong>Subtracting nearly equal numbers destroys precision</strong> (catastrophic cancellation). Computing variance as E[x²] − E[x]² can even come out negative; Welford's running method avoids it.</li>
 </ul>
-<h4>Time and text traps</h4>
+<h2>Time and text traps</h2>
 <ul>
-<li>Store instants in UTC. For future local events (a 9 a.m. meeting in Berlin next year) store the local time and the zone name, because the offset rules can change before then.</li>
+<li>Store instants in UTC. For future local events (a 9 a.m. meeting in Berlin next year) store the local time and the zone name. The offset rules can change before then.</li>
 <li>The same visible character can be different code points: "é" is either one code point or an "e" plus an accent. Normalise (NFC) before comparing or indexing usernames.</li>
 <li>Upper and lower case depend on language. Turkish has a dotted and a dotless i, which has broken many a login check.</li>
-</ul><h4>Interview question</h4><div class="qa">
+</ul><h2>Interview question</h2><div class="qa">
 <details><summary>What is the complexity of a loop where i doubles each time, inside a loop over n?</summary><div>The inner loop runs log₂ n times, so the total is O(n log n). If the inner loop instead ran up to i, with i doubling in the outer loop, the work would be 1 + 2 + 4 + … + n, which is O(n). Adding up the actual work beats multiplying nested loops by habit.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Explain why a payment system stores ₹10.50 as 1050, and what goes wrong if it doesn't.</p></aside>

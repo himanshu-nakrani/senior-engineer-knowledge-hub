@@ -1,9 +1,10 @@
 title: Responsible AI and regulation
 about: What the rules ask of an engineer
+short: Laws differ, but the work is similar. Know what your system does, and test it for harm. Tell people when they're dealing with AI, and let a person overrule it. Keep records as you go, because they're very hard to rebuild.
 level: AI
 ---
-<p>Senior AI engineers get asked not only "does it work?" but "should we ship it, and can we show it's safe?" This is an overview for engineers, not legal advice.</p>
-<h4>What you build, whatever the law says</h4>
+<p>Senior AI engineers get asked not only "does it work?" but "should we ship it, and can we show it's safe?" This lesson is an overview for engineers, not legal advice.</p>
+<h2>What you build, whatever the law says</h2>
 <ul>
 <li><strong>Know where it's used.</strong> Keep a list of every AI feature: purpose, model, data, owner, and what happens to someone if it's wrong.</li>
 <li><strong>Test for unequal quality.</strong> Break results down by language, region, gender and age where it's appropriate and lawful to do so. An average hides a group it fails.</li>
@@ -11,7 +12,7 @@ level: AI
 <li><strong>Be able to explain an output later.</strong> Log model version, prompt version, retrieved sources and who approved the action.</li>
 <li><strong>Say when it's AI,</strong> in chat, on calls and on generated media.</li>
 </ul>
-<h4>The European Union's AI Act</h4>
+<h2>The European Union's AI Act</h2>
 <p>It sorts uses by risk, and it can apply to you if people in the EU use your system, wherever you are.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Level</th><th scope="col">Examples</th><th scope="col">What it means</th></tr></thead><tbody>
 <tr><td>Prohibited</td><td data-l="Examples">Social scoring, manipulating vulnerable people</td><td data-l="What it means">Not allowed</td></tr>
@@ -20,9 +21,10 @@ level: AI
 <tr><td>Minimal</td><td data-l="Examples">Spam filters, game opponents</td><td data-l="What it means">No new duties</td></tr>
 </tbody></table></div>
 <p>The dates moved in 2026. Most transparency duties, including telling people they're talking to an AI, have applied since 2 August 2026. High-risk duties were postponed: to 2 December 2027 for stand-alone systems and to 2 August 2028 for AI built into regulated products. Providers of general-purpose models have their own rules.</p>
-<h4>Data protection still applies</h4>
-<p><abbr title="General Data Protection Regulation">GDPR</abbr> in Europe and India's Digital Personal Data Protection Act cover personal data in prompts, logs, training sets and vector indexes as well as in databases. Most duties under the Indian act start in May 2027. The practical questions are the same everywhere. Do we have a lawful reason to use this? Have we told people? How long do we keep it? Can we delete one person's data? The last is hard once it's in model weights, which is one more reason to prefer retrieval to fine-tuning for personal data.</p>
-<h4>Interview question</h4><div class="qa">
+<h2>Data protection still applies</h2>
+<p><abbr title="General Data Protection Regulation">GDPR</abbr> in Europe and India's Digital Personal Data Protection Act cover personal data wherever it is. That includes prompts, logs, training sets and vector indexes as well as databases. Most duties under the Indian act start in May 2027.</p>
+<p>The practical questions are the same everywhere. Do we have a lawful reason to use this? Have we told people? How long do we keep it? Can we delete one person's data? The last is hard once it's in model weights, which is one more reason to prefer retrieval to fine-tuning for personal data.</p>
+<h2>Interview question</h2><div class="qa">
 <details><summary>Your résumé-screening model works well overall. What do you check before launch?</summary><div>Whether it works equally well for each group: compare selection rates and error rates, not just accuracy. Look for stand-ins for protected traits, such as postcode or gaps in employment. Keep a recruiter making the decision, with the reasons shown. Record how it was tested. Hiring is a high-risk use under the EU's AI Act, so involve legal early.</div></details>
 </div>
-<aside class="note try"><p class="lab">Check yourself</p><p>Write a one-page record for an AI feature you know: purpose, users, model, data, the three worst failures, how you'd notice each, and who can switch it off.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write a one-page record for an AI feature you know: purpose, users, model, data and who can switch it off. Add the three worst failures and how you'd notice each.</p></aside>

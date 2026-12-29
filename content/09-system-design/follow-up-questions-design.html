@@ -1,9 +1,10 @@
 title: Follow-up questions in design rounds
 about: Twelve that decide your level, with short answers
+short: The first drawing shows you can design. The follow-up questions decide your level. Practise saying these twelve answers aloud in under a minute each, with the cost of your choice included.
 level: Senior
 ---
 <p>The first drawing gets you to the middle of the scale. The follow-ups decide the level. These are the ones that come back in almost any design, with answers short enough to say aloud.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>One key gets 100 times more traffic than the others. What do you do?</summary><div>First find out whether it's reads or writes. For reads, keep copies: a small cache in each app server for a second or two removes nearly all of it. For writes, split the key into, say, 16 parts, write to a random one and add them up when reading. Detect hot keys automatically by sampling, because tomorrow's will be a different one.</div></details>
 <details><summary>A popular cache entry expires and 5,000 requests hit the database at once. How do you prevent it?</summary><div>Let one request rebuild it while the others wait briefly or get the old value. Refresh popular entries before they expire. Add randomness to expiry times, so entries created together don't die together. And limit how many calls can reach the database at all, so the worst case is slow rather than down.</div></details>
 <details><summary>A user updates their profile and still sees the old one. Fix it without giving up replicas.</summary><div>The replica is behind. For a few seconds after a write, send that user's reads to the primary. Or remember the position of their last write and only use replicas that have reached it. Everybody else keeps using replicas. Often the client can simply show what it just sent.</div></details>

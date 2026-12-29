@@ -1,25 +1,27 @@
 title: Embeddings and similarity
 about: Training vectors so that distance means something
+short: An embedding turns text or an image into a list of numbers, so that similar things sit close together. Use one model to find candidates quickly and a second, slower one to reorder the best few.
 level: AI
 asked: Embeddings and vector search came up in 13 of 59 AI interview reports
 ---
-<aside class="note like"><p class="lab">Think of it like this</p><p>An embedding is a map coordinate for meaning. On a good map, "cheap flight to Goa" and "budget airfare Goa" land on the same street, while "Goa football club" is in another part of town, even though it shares a word.</p></aside>
-<h4>How embedding models are trained</h4>
-<p>With <strong>contrastive learning</strong>: show the model pairs that belong together (a question and its answer, a title and its article, an image and its caption) and pairs that don't. The loss pulls matching pairs closer and pushes others apart. The common form is InfoNCE: for each item in a batch, its partner is the positive and every other item in the batch is a negative, which is why bigger batches help.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import torch, torch.nn.functional as F
+<aside class="note like"><p class="lab">Think of it like this</p><p>An embedding is a map coordinate for meaning. On a good map, "cheap flight to Goa" and "budget airfare Goa" land on the same street. "Goa football club" is in another part of town, even though it shares a word.</p></aside>
+<h2>How embedding models are trained</h2>
+<p>With <strong>contrastive learning</strong>. Show the model pairs that belong together, such as a question and its answer, or an image and its caption. Show it pairs that don't, too. The loss pulls matching pairs closer and pushes others apart.</p>
+<p>The common form is InfoNCE: for each item in a batch, its partner is the positive and every other item is a negative. That's why bigger batches help.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import torch, torch.nn.functional as F
 def info_nce(q, d, temperature=0.05):  # q, d: (B, dim), row i of q matches row i of d
     q, d = F.normalize(q, dim=-1), F.normalize(d, dim=-1)
     logits = q @ d.T / temperature              # (B, B) similarity of every pair
     labels = torch.arange(q.size(0), device=q.device)   # the diagonal is the right answer
     return F.cross_entropy(logits, labels)</code></pre></div>
-<h4>Bi-encoders vs cross-encoders</h4>
+<h2>Bi-encoders vs cross-encoders</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">Bi-encoder (embedding model)</th><th scope="col">Cross-encoder (re-ranker)</th></tr></thead><tbody>
 <tr><td>Input</td><td data-l="Bi-encoder (embedding model)">Query and document embedded separately</td><td data-l="Cross-encoder (re-ranker)">Query and document read together</td></tr>
 <tr><td>Speed</td><td data-l="Bi-encoder (embedding model)">Documents embedded once ahead of time; search is a vector lookup</td><td data-l="Cross-encoder (re-ranker)">One model pass per (query, document) pair</td></tr>
 <tr><td>Accuracy</td><td data-l="Bi-encoder (embedding model)">Good</td><td data-l="Cross-encoder (re-ranker)">Better, because it sees word-level interactions</td></tr>
 <tr><td>Use</td><td data-l="Bi-encoder (embedding model)">Retrieve top 50–100 from millions</td><td data-l="Cross-encoder (re-ranker)">Re-score those 50–100 to pick the best 5</td></tr>
 </tbody></table></div>
-<h4>Choosing and using an embedding model</h4>
+<h2>Choosing and using an embedding model</h2>
 <ul>
 <li>Public leaderboards (such as MTEB) are a starting point; your own retrieval eval decides.</li>
 <li>Check language support (Hindi, mixed-language text), maximum input length, dimension size (memory cost), and whether the model expects instructions or prefixes like "query:" and "passage:".</li>
@@ -27,6 +29,6 @@ def info_nce(q, d, temperature=0.05):  # q, d: (B, dim), row i of q matches row 
 <li>Never mix vectors from different models or versions in one index. Changing models means re-embedding everything.</li>
 <li>Fine-tuning an embedding model on 1–10k in-domain query–document pairs often lifts recall noticeably for jargon-heavy domains.</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>Two unrelated sentences have a cosine similarity of 0.7. Is the model broken?</summary><div>Probably not. Many embedding models use only a narrow part of the space, so even unrelated texts score high. Only the order is meaningful, and the scale differs between models. Set thresholds from your own labelled pairs, and never copy a number like 0.8 from a tutorial.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Embed 50 sentences from your own field, search with 10 queries, and find one miss that a cross-encoder fixes.</p></aside>

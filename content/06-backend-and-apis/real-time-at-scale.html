@@ -1,5 +1,6 @@
 title: Real-time at scale
 about: WebSockets, server-sent events and fan-out
+short: Use server-sent events when only the server talks, as with a chat model's answer. Use WebSockets when both sides do. The hard part at scale is knowing which server holds each person's connection.
 level: Senior
 ---
 <aside class="note like"><p class="lab">Think of it like this</p><p>HTTP is sending letters: you write, wait, get a reply. A WebSocket is a phone call: the line stays open and either side can speak any time. Phone calls are great for conversation, but a call centre has to plan how many lines it can keep open at once.</p></aside>
@@ -7,12 +8,12 @@ level: Senior
 <li><strong>Polling:</strong> client asks every few seconds. Simple, wasteful, slow to notice changes. <strong>Long polling:</strong> server holds the request until there's news. <strong><abbr title="server-sent events">SSE</abbr>:</strong> one-way stream from server over plain HTTP, with automatic reconnect; ideal for notifications and LLM token streams. <strong>WebSocket:</strong> two-way; needed for chat, games, collaborative editing.</li>
 <li><strong>Connections are state.</strong> Each open socket uses memory (tens of KB) and a file descriptor. A tuned server holds 100k–1M idle connections. Use event-loop servers (Node, Go, Netty, Python asyncio), not one thread per connection.</li>
 <li><strong>Load balancing</strong> needs long-lived connection support and timeouts set well above heartbeat intervals. Sticky sessions aren't required if any server can look up where a user is connected.</li>
-<li><strong>Routing messages to the right server:</strong> keep a <code>user → gateway</code> map in Redis, or have gateways subscribe to a pub/sub channel per user or room (Redis pub/sub, NATS, Kafka).</li>
+<li><strong>Routing messages to the right server:</strong> keep a <code>user → gateway</code> map in Redis. Or have gateways subscribe to a pub/sub channel per user or room (Redis pub/sub, NATS, Kafka).</li>
 <li><strong>Heartbeats</strong> (ping/pong every 20–30 s) detect dead connections, since mobile networks drop silently.</li>
 <li><strong>Reconnect storms:</strong> after a deploy or outage, millions of clients reconnect at once. Use exponential backoff with jitter on the client, and drain servers gradually during deploys.</li>
 <li><strong>Delivery:</strong> sockets don't guarantee delivery across reconnects. Give messages sequence numbers; on reconnect the client sends its last seen number and the server replays the gap from storage.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Minimal SSE endpoint for streaming LLM tokens (FastAPI)
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># Minimal SSE endpoint for streaming LLM tokens (FastAPI)
 import json
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
@@ -25,7 +26,7 @@ async def stream(q: str):
             yield f"data: {json.dumps({'t': token})}\n\n"
         yield "data: [DONE]\n\n"
     return StreamingResponse(events(), media_type="text/event-stream")</code></pre></div>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>How would you push live cricket scores to 20 million fans?</summary><div>Don't open 20M connections to one service. Put scores in a pub/sub system; edge gateways (or a managed service) hold connections and subscribe once per match, then fan out locally. Send small deltas, coalesce updates to a few per second, use SSE or WebSocket with HTTP polling as fallback, and let the <abbr title="content delivery network: copies of your files near users">CDN</abbr> cache a snapshot endpoint for reconnecting clients.</div></details>
 <details><summary>How do you deploy a server that holds 200,000 open sockets?</summary><div>Drain it. Stop new connections, then ask existing clients to reconnect in small groups over several minutes, each with a random delay. If you simply stop it, 200,000 clients reconnect in the same second, and the login and history services fall over. Practise this, because every deploy is one.</div></details>
 <details><summary>WebSocket or SSE for an AI chat product?</summary><div>SSE for the common case. Tokens flow one way, it's plain HTTP, proxies and auth work as usual, and reconnection is built in. The user's next message is a normal POST. Choose WebSocket when the client must also send continuously: voice, live cursors, or interrupting a running agent with low delay.</div></details>

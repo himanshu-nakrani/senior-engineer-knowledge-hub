@@ -1,12 +1,13 @@
 title: Tagging system
 about: Simple at first, until you combine, count and merge tags
+short: It starts as one table linking tags to items. It gets hard when people combine tags, count them, or merge two into one. Agree early on which of those you need, and how fresh the counts must be.
 level: Core to senior
 ---
 <p>It looks trivial and gets asked often, because every requirement you add changes the design. Candidates reported it repeatedly in 2025 and 2026.</p>
 <p><strong>Requirements:</strong> people tag issues, pages and pull requests across three products. They see an item's tags, find everything with a tag or a combination of tags, and get suggestions while typing. 100,000 customers, 2 billion items, 5 tags each on average, reads under 100 ms.</p>
 <p><strong>Estimates:</strong> 10 billion taggings at about 40 bytes is 400 GB, or roughly 1 TB with indexes. That's more than one comfortable database, and no customer's data ever mixes with another's, so <strong>shard by customer</strong>.</p>
-<h4>Data model</h4>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>CREATE TABLE tags (
+<h2>Data model</h2>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>CREATE TABLE tags (
   id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id BIGINT NOT NULL,
   name      TEXT   NOT NULL,             -- as typed: "Release Blocker"
@@ -30,7 +31,7 @@ WHERE tenant_id = 7 AND tag_id IN (11, 12, 13)
 GROUP BY item_type, item_id
 HAVING COUNT(*) = 3;</code></pre></div>
 <p>Two access paths, two indexes. Normalise names once, when they're written, so "Release Blocker" and "release-blocker" are the same tag. Because taggings point at an ID, renaming a tag changes one row.</p>
-<h4>Decisions they'll push on</h4>
+<h2>Decisions they'll push on</h2>
 <ul>
 <li><strong>One service or a table in each product?</strong> A shared service, since searching across products is the point. Each product keeps owning its items and who may see them.</li>
 <li><strong>Combining tags:</strong> start from the rarest tag. If <code>security</code> has 40 items and <code>bug</code> has 2 million, check 40 items, not 2 million.</li>
@@ -39,9 +40,9 @@ HAVING COUNT(*) = 3;</code></pre></div>
 <li><strong>Counts:</strong> "2.1 million items" can be approximate. Update counters from events, and don't lock one row on every tagging.</li>
 <li><strong>Permissions:</strong> finding an item by its tag mustn't reveal that it exists. Filter by what the user can open, and be careful with counts for the same reason.</li>
 </ul>
-<h4>The API</h4>
+<h2>The API</h2>
 <p><code>PUT /items/{type}/{id}/tags/{name}</code> and <code>DELETE</code> on the same path are both <a href="#rest-api-design">idempotent</a>, so clients can retry. <code>GET /items?tags=a,b&amp;cursor=…</code> pages with a cursor, because the tag "bug" has 2 million items and offsets get slower with every page.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Merge two tags that are used on 3 million items, without downtime.</summary><div>Mark the old tag as an alias of the new one first. Reads and writes for the old one now go to the new one, so the user sees the merge immediately. Then a background job moves taggings in small batches, using insert-if-absent because some items have both, and deletes the old rows. It records its position so it can resume. Until it's done, a search for the new tag looks up both IDs. Keep the alias afterwards for old links.</div></details>
 <details><summary>How would you show the ten most used tags this week?</summary><div>Exactly, if it's per customer: count taggings by day and tag in a small summary table and add up seven days. Across all customers, count from the event stream in windows and keep the top ten with <a href="#heaps-top-k-intervals">a heap</a>. If there are too many distinct tags to hold, use an approximate counter and say how wrong it can be.</div></details>
 </div>

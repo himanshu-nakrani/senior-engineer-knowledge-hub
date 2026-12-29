@@ -5,7 +5,7 @@ level: Reference
 <p>160 LeetCode problems, grouped by the idea they teach. Tick them off as you go; ticks are saved in this browser.</p>
 <ul><li><strong>First pass:</strong> the 50 marked problems, about five a week for ten weeks. They cover every pattern.</li><li><strong>One attempt:</strong> 25 minutes. If you're stuck, open the hint and try for ten more. Then read a solution, close it, and write it yourself.</li><li><strong>Again later:</strong> after a week, then after a month. Only tick a problem when you've solved it without help.</li><li><strong>Second pass:</strong> do them in random order, so you also practise recognising the pattern. See <a href="#which-pattern-is-it">which pattern is it?</a></li></ul>
 <div class="find" id="pf"><label for="pq">Filter problems</label><input autocomplete="off" id="pq" type="text"/><label for="ps">Show</label><select id="ps"><option value="">All</option><option value="first">First pass</option><option value="todo">Not solved yet</option></select><button aria-pressed="false" id="phint" type="button">Show all hints</button><span id="pn" role="status"></span></div>
-<div id="plist"><h4>Hashing and prefix sums</h4>
+<div id="plist"><h2>Hashing and prefix sums</h2>
 <p><a href="#prefix-sums-hashing">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="two-sum"><input aria-label="Solved: Two Sum" type="checkbox"/><div><a href="https://leetcode.com/problems/two-sum/">Two Sum</a><details class="ht"><summary>Hint</summary><div>Store what you've seen; look for target minus this one</div></details></div><span>Easy, first pass</span></li>
@@ -18,7 +18,7 @@ level: Reference
 <li data-k="contiguous-array"><input aria-label="Solved: Contiguous Array" type="checkbox"/><div><a href="https://leetcode.com/problems/contiguous-array/">Contiguous Array</a><details class="ht"><summary>Hint</summary><div>Turn 0 into −1 and find the same prefix sum again</div></details></div><span>Medium</span></li>
 <li data-k="subarray-sums-divisible-by-k"><input aria-label="Solved: Subarray Sums Divisible by K" type="checkbox"/><div><a href="https://leetcode.com/problems/subarray-sums-divisible-by-k/">Subarray Sums Divisible by K</a><details class="ht"><summary>Hint</summary><div>Equal remainders</div></details></div><span>Medium</span></li>
 <li data-k="range-sum-query-2d-immutable"><input aria-label="Solved: Range Sum Query 2D - Immutable" type="checkbox"/><div><a href="https://leetcode.com/problems/range-sum-query-2d-immutable/">Range Sum Query 2D - Immutable</a><details class="ht"><summary>Hint</summary><div>Add two rectangles, take away the overlap</div></details></div><span>Medium</span></li>
-</ul><h4>Two pointers and sliding window</h4>
+</ul><h2>Two pointers and sliding window</h2>
 <p><a href="#two-pointers-sliding-window">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="3sum"><input aria-label="Solved: 3Sum" type="checkbox"/><div><a href="https://leetcode.com/problems/3sum/">3Sum</a><details class="ht"><summary>Hint</summary><div>Sort, fix one, close in with two pointers, skip repeats</div></details></div><span>Medium, first pass</span></li>
@@ -33,7 +33,7 @@ level: Reference
 <li data-k="minimum-size-subarray-sum"><input aria-label="Solved: Minimum Size Subarray Sum" type="checkbox"/><div><a href="https://leetcode.com/problems/minimum-size-subarray-sum/">Minimum Size Subarray Sum</a><details class="ht"><summary>Hint</summary><div>Positive numbers, so shrinking always lowers the sum</div></details></div><span>Medium</span></li>
 <li data-k="sliding-window-maximum"><input aria-label="Solved: Sliding Window Maximum" type="checkbox"/><div><a href="https://leetcode.com/problems/sliding-window-maximum/">Sliding Window Maximum</a><details class="ht"><summary>Hint</summary><div>A queue of indexes whose values only go down</div></details></div><span>Hard</span></li>
 <li data-k="subarrays-with-k-different-integers"><input aria-label="Solved: Subarrays with K Different Integers" type="checkbox"/><div><a href="https://leetcode.com/problems/subarrays-with-k-different-integers/">Subarrays with K Different Integers</a><details class="ht"><summary>Hint</summary><div>At most K, minus at most K − 1</div></details></div><span>Hard</span></li>
-</ul><h4>Binary search</h4>
+</ul><h2>Binary search</h2>
 <p><a href="#binary-search-including-answer">Read the lesson</a></p>
 <ul class="pr">
 <li data-k="binary-search"><input aria-label="Solved: Binary Search" type="checkbox"/><div><a href="https://leetcode.com/problems/binary-search/">Binary Search</a><details class="ht"><summary>Hint</summary><div>Decide what lo and hi mean and keep it true</div></details></div><span>Easy</span></li>
@@ -47,7 +47,7 @@ level: Reference
 <li data-k="search-a-2d-matrix"><input aria-label="Solved: Search a 2D Matrix" type="checkbox"/><div><a href="https://leetcode.com/problems/search-a-2d-matrix/">Search a 2D Matrix</a><details class="ht"><summary>Hint</summary><div>Treat it as one long sorted array</div></details></div><span>Medium</span></li>
 <li data-k="split-array-largest-sum"><input aria-label="Solved: Split Array Largest Sum" type="checkbox"/><div><a href="https://leetcode.com/problems/split-array-largest-sum/">Split Array Largest Sum</a><details class="ht"><summary>Hint</summary><div>Search the largest allowed sum, fill greedily</div></details></div><span>Hard</span></li>
 <li data-k="median-of-two-sorted-arrays"><input aria-label="Solved: Median of Two Sorted Arrays" type="checkbox"/><div><a href="https://leetcode.com/problems/median-of-two-sorted-arrays/">Median of Two Sorted Arrays</a><details class="ht"><summary>Hint</summary><div>Choose how many come from the shorter one</div></details></div><span>Hard</span></li>
-</ul><h4>Stacks and queues</h4>
+</ul><h2>Stacks and queues</h2>
 <p><a href="#stacks-monotonic-stacks-queues">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="valid-parentheses"><input aria-label="Solved: Valid Parentheses" type="checkbox"/><div><a href="https://leetcode.com/problems/valid-parentheses/">Valid Parentheses</a><details class="ht"><summary>Hint</summary><div>Push openings, match closings</div></details></div><span>Easy, first pass</span></li>
@@ -59,7 +59,7 @@ level: Reference
 <li data-first="" data-k="largest-rectangle-in-histogram"><input aria-label="Solved: Largest Rectangle in Histogram" type="checkbox"/><div><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">Largest Rectangle in Histogram</a><details class="ht"><summary>Hint</summary><div>When a bar is popped, both its limits are known</div></details></div><span>Hard, first pass</span></li>
 <li data-first="" data-k="trapping-rain-water"><input aria-label="Solved: Trapping Rain Water" type="checkbox"/><div><a href="https://leetcode.com/problems/trapping-rain-water/">Trapping Rain Water</a><details class="ht"><summary>Hint</summary><div>The lower side is already settled</div></details></div><span>Hard, first pass</span></li>
 <li data-k="basic-calculator"><input aria-label="Solved: Basic Calculator" type="checkbox"/><div><a href="https://leetcode.com/problems/basic-calculator/">Basic Calculator</a><details class="ht"><summary>Hint</summary><div>Push the sign and the total at each bracket</div></details></div><span>Hard</span></li>
-</ul><h4>Linked lists</h4>
+</ul><h2>Linked lists</h2>
 <p><a href="#linked-lists">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="reverse-linked-list"><input aria-label="Solved: Reverse Linked List" type="checkbox"/><div><a href="https://leetcode.com/problems/reverse-linked-list/">Reverse Linked List</a><details class="ht"><summary>Hint</summary><div>Three pointers: before, now, next</div></details></div><span>Easy, first pass</span></li>
@@ -73,7 +73,7 @@ level: Reference
 <li data-k="linked-list-cycle-ii"><input aria-label="Solved: Linked List Cycle II" type="checkbox"/><div><a href="https://leetcode.com/problems/linked-list-cycle-ii/">Linked List Cycle II</a><details class="ht"><summary>Hint</summary><div>Meet, then restart one from the head</div></details></div><span>Medium</span></li>
 <li data-k="merge-k-sorted-lists"><input aria-label="Solved: Merge k Sorted Lists" type="checkbox"/><div><a href="https://leetcode.com/problems/merge-k-sorted-lists/">Merge k Sorted Lists</a><details class="ht"><summary>Hint</summary><div>A heap with one node from each list</div></details></div><span>Hard</span></li>
 <li data-k="reverse-nodes-in-k-group"><input aria-label="Solved: Reverse Nodes in k-Group" type="checkbox"/><div><a href="https://leetcode.com/problems/reverse-nodes-in-k-group/">Reverse Nodes in k-Group</a><details class="ht"><summary>Hint</summary><div>Check that k remain, reverse, reconnect</div></details></div><span>Hard</span></li>
-</ul><h4>Trees</h4>
+</ul><h2>Trees</h2>
 <p><a href="#trees-recursion">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="invert-binary-tree"><input aria-label="Solved: Invert Binary Tree" type="checkbox"/><div><a href="https://leetcode.com/problems/invert-binary-tree/">Invert Binary Tree</a><details class="ht"><summary>Hint</summary><div>Swap the children, then recurse</div></details></div><span>Easy, first pass</span></li>
@@ -91,7 +91,7 @@ level: Reference
 <li data-k="house-robber-iii"><input aria-label="Solved: House Robber III" type="checkbox"/><div><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a><details class="ht"><summary>Hint</summary><div>Return two numbers: with this node and without</div></details></div><span>Medium</span></li>
 <li data-first="" data-k="binary-tree-maximum-path-sum"><input aria-label="Solved: Binary Tree Maximum Path Sum" type="checkbox"/><div><a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">Binary Tree Maximum Path Sum</a><details class="ht"><summary>Hint</summary><div>Return the best single side; record both sides together</div></details></div><span>Hard, first pass</span></li>
 <li data-first="" data-k="serialize-and-deserialize-binary-tree"><input aria-label="Solved: Serialize and Deserialize Binary Tree" type="checkbox"/><div><a href="https://leetcode.com/problems/serialize-and-deserialize-binary-tree/">Serialize and Deserialize Binary Tree</a><details class="ht"><summary>Hint</summary><div>Pre-order with a mark for empty</div></details></div><span>Hard, first pass</span></li>
-</ul><h4>Graphs</h4>
+</ul><h2>Graphs</h2>
 <p><a href="#graphs">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="number-of-islands"><input aria-label="Solved: Number of Islands" type="checkbox"/><div><a href="https://leetcode.com/problems/number-of-islands/">Number of Islands</a><details class="ht"><summary>Hint</summary><div>Flood each one and count the starts</div></details></div><span>Medium, first pass</span></li>
@@ -114,7 +114,7 @@ level: Reference
 <li data-k="critical-connections-in-a-network"><input aria-label="Solved: Critical Connections in a Network" type="checkbox"/><div><a href="https://leetcode.com/problems/critical-connections-in-a-network/">Critical Connections in a Network</a><details class="ht"><summary>Hint</summary><div>Bridges</div></details></div><span>Hard</span></li>
 <li data-k="longest-increasing-path-in-a-matrix"><input aria-label="Solved: Longest Increasing Path in a Matrix" type="checkbox"/><div><a href="https://leetcode.com/problems/longest-increasing-path-in-a-matrix/">Longest Increasing Path in a Matrix</a><details class="ht"><summary>Hint</summary><div>DFS with a memory</div></details></div><span>Hard</span></li>
 <li data-k="bus-routes"><input aria-label="Solved: Bus Routes" type="checkbox"/><div><a href="https://leetcode.com/problems/bus-routes/">Bus Routes</a><details class="ht"><summary>Hint</summary><div>BFS over routes, not stops</div></details></div><span>Hard</span></li>
-</ul><h4>Heaps</h4>
+</ul><h2>Heaps</h2>
 <p><a href="#heaps-top-k-intervals">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="kth-largest-element-in-an-array"><input aria-label="Solved: Kth Largest Element in an Array" type="checkbox"/><div><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">Kth Largest Element in an Array</a><details class="ht"><summary>Hint</summary><div>A heap of size k, or quickselect</div></details></div><span>Medium, first pass</span></li>
@@ -124,7 +124,7 @@ level: Reference
 <li data-k="reorganize-string"><input aria-label="Solved: Reorganize String" type="checkbox"/><div><a href="https://leetcode.com/problems/reorganize-string/">Reorganize String</a><details class="ht"><summary>Hint</summary><div>Always place the commonest letter that's allowed</div></details></div><span>Medium</span></li>
 <li data-first="" data-k="find-median-from-data-stream"><input aria-label="Solved: Find Median from Data Stream" type="checkbox"/><div><a href="https://leetcode.com/problems/find-median-from-data-stream/">Find Median from Data Stream</a><details class="ht"><summary>Hint</summary><div>Two heaps that meet in the middle</div></details></div><span>Hard, first pass</span></li>
 <li data-k="ipo"><input aria-label="Solved: IPO" type="checkbox"/><div><a href="https://leetcode.com/problems/ipo/">IPO</a><details class="ht"><summary>Hint</summary><div>Sort by capital, heap by profit</div></details></div><span>Hard</span></li>
-</ul><h4>Intervals</h4>
+</ul><h2>Intervals</h2>
 <p><a href="#sweep-line-events-timeline">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="merge-intervals"><input aria-label="Solved: Merge Intervals" type="checkbox"/><div><a href="https://leetcode.com/problems/merge-intervals/">Merge Intervals</a><details class="ht"><summary>Hint</summary><div>Sort by start; extend or begin a new one</div></details></div><span>Medium, first pass</span></li>
@@ -135,7 +135,7 @@ level: Reference
 <li data-k="my-calendar-i"><input aria-label="Solved: My Calendar I" type="checkbox"/><div><a href="https://leetcode.com/problems/my-calendar-i/">My Calendar I</a><details class="ht"><summary>Hint</summary><div>Sorted starts; look at both neighbours</div></details></div><span>Medium</span></li>
 <li data-k="the-skyline-problem"><input aria-label="Solved: The Skyline Problem" type="checkbox"/><div><a href="https://leetcode.com/problems/the-skyline-problem/">The Skyline Problem</a><details class="ht"><summary>Hint</summary><div>Sweep with a heap of heights still open</div></details></div><span>Hard</span></li>
 <li data-k="employee-free-time"><input aria-label="Solved: Employee Free Time" type="checkbox"/><div><a href="https://leetcode.com/problems/employee-free-time/">Employee Free Time</a><details class="ht"><summary>Hint</summary><div>Merge all busy times; the gaps are the answer</div></details></div><span>Hard, paid</span></li>
-</ul><h4>Backtracking</h4>
+</ul><h2>Backtracking</h2>
 <p><a href="#backtracking">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="subsets"><input aria-label="Solved: Subsets" type="checkbox"/><div><a href="https://leetcode.com/problems/subsets/">Subsets</a><details class="ht"><summary>Hint</summary><div>Take it or leave it</div></details></div><span>Medium, first pass</span></li>
@@ -148,7 +148,7 @@ level: Reference
 <li data-k="letter-combinations-of-a-phone-number"><input aria-label="Solved: Letter Combinations of a Phone Number" type="checkbox"/><div><a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/">Letter Combinations of a Phone Number</a><details class="ht"><summary>Hint</summary><div>One level for each digit</div></details></div><span>Medium</span></li>
 <li data-k="n-queens"><input aria-label="Solved: N-Queens" type="checkbox"/><div><a href="https://leetcode.com/problems/n-queens/">N-Queens</a><details class="ht"><summary>Hint</summary><div>Sets for columns and both diagonals</div></details></div><span>Hard</span></li>
 <li data-k="sudoku-solver"><input aria-label="Solved: Sudoku Solver" type="checkbox"/><div><a href="https://leetcode.com/problems/sudoku-solver/">Sudoku Solver</a><details class="ht"><summary>Hint</summary><div>Fill the cell with the fewest options first</div></details></div><span>Hard</span></li>
-</ul><h4>Dynamic programming</h4>
+</ul><h2>Dynamic programming</h2>
 <p><a href="#dynamic-programming-by-family">Read the lesson</a></p>
 <ul class="pr">
 <li data-k="climbing-stairs"><input aria-label="Solved: Climbing Stairs" type="checkbox"/><div><a href="https://leetcode.com/problems/climbing-stairs/">Climbing Stairs</a><details class="ht"><summary>Hint</summary><div>Fibonacci</div></details></div><span>Easy</span></li>
@@ -171,7 +171,7 @@ level: Reference
 <li data-k="regular-expression-matching"><input aria-label="Solved: Regular Expression Matching" type="checkbox"/><div><a href="https://leetcode.com/problems/regular-expression-matching/">Regular Expression Matching</a><details class="ht"><summary>Hint</summary><div>A star means zero of it, or one more</div></details></div><span>Hard</span></li>
 <li data-k="distinct-subsequences"><input aria-label="Solved: Distinct Subsequences" type="checkbox"/><div><a href="https://leetcode.com/problems/distinct-subsequences/">Distinct Subsequences</a><details class="ht"><summary>Hint</summary><div>Use this letter or skip it</div></details></div><span>Hard</span></li>
 <li data-k="minimum-cost-to-cut-a-stick"><input aria-label="Solved: Minimum Cost to Cut a Stick" type="checkbox"/><div><a href="https://leetcode.com/problems/minimum-cost-to-cut-a-stick/">Minimum Cost to Cut a Stick</a><details class="ht"><summary>Hint</summary><div>Interval DP with the ends added</div></details></div><span>Hard</span></li>
-</ul><h4>Greedy</h4>
+</ul><h2>Greedy</h2>
 <p><a href="#greedy-bits-math">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="maximum-subarray"><input aria-label="Solved: Maximum Subarray" type="checkbox"/><div><a href="https://leetcode.com/problems/maximum-subarray/">Maximum Subarray</a><details class="ht"><summary>Hint</summary><div>Start again when the sum so far is negative</div></details></div><span>Medium, first pass</span></li>
@@ -181,7 +181,7 @@ level: Reference
 <li data-k="partition-labels"><input aria-label="Solved: Partition Labels" type="checkbox"/><div><a href="https://leetcode.com/problems/partition-labels/">Partition Labels</a><details class="ht"><summary>Hint</summary><div>Extend to the last place of every letter seen</div></details></div><span>Medium</span></li>
 <li data-k="best-time-to-buy-and-sell-stock"><input aria-label="Solved: Best Time to Buy and Sell Stock" type="checkbox"/><div><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">Best Time to Buy and Sell Stock</a><details class="ht"><summary>Hint</summary><div>Cheapest so far, best difference so far</div></details></div><span>Easy</span></li>
 <li data-k="candy"><input aria-label="Solved: Candy" type="checkbox"/><div><a href="https://leetcode.com/problems/candy/">Candy</a><details class="ht"><summary>Hint</summary><div>One pass from each side</div></details></div><span>Hard</span></li>
-</ul><h4>Bits and maths</h4>
+</ul><h2>Bits and maths</h2>
 <p><a href="#greedy-bits-math">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="single-number"><input aria-label="Solved: Single Number" type="checkbox"/><div><a href="https://leetcode.com/problems/single-number/">Single Number</a><details class="ht"><summary>Hint</summary><div>XOR everything</div></details></div><span>Easy, first pass</span></li>
@@ -192,7 +192,7 @@ level: Reference
 <li data-k="spiral-matrix"><input aria-label="Solved: Spiral Matrix" type="checkbox"/><div><a href="https://leetcode.com/problems/spiral-matrix/">Spiral Matrix</a><details class="ht"><summary>Hint</summary><div>Four edges that close in</div></details></div><span>Medium</span></li>
 <li data-k="set-matrix-zeroes"><input aria-label="Solved: Set Matrix Zeroes" type="checkbox"/><div><a href="https://leetcode.com/problems/set-matrix-zeroes/">Set Matrix Zeroes</a><details class="ht"><summary>Hint</summary><div>Use the first row and column as notes</div></details></div><span>Medium</span></li>
 <li data-k="random-pick-with-weight"><input aria-label="Solved: Random Pick with Weight" type="checkbox"/><div><a href="https://leetcode.com/problems/random-pick-with-weight/">Random Pick with Weight</a><details class="ht"><summary>Hint</summary><div>Prefix sums and binary search</div></details></div><span>Medium</span></li>
-</ul><h4>Tries and range structures</h4>
+</ul><h2>Tries and range structures</h2>
 <p><a href="#tries-segment-trees-fenwick">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="implement-trie-prefix-tree"><input aria-label="Solved: Implement Trie (Prefix Tree)" type="checkbox"/><div><a href="https://leetcode.com/problems/implement-trie-prefix-tree/">Implement Trie (Prefix Tree)</a><details class="ht"><summary>Hint</summary><div>A map of children and an end mark</div></details></div><span>Medium, first pass</span></li>
@@ -200,7 +200,7 @@ level: Reference
 <li data-k="word-search-ii"><input aria-label="Solved: Word Search II" type="checkbox"/><div><a href="https://leetcode.com/problems/word-search-ii/">Word Search II</a><details class="ht"><summary>Hint</summary><div>Walk the board and the trie together</div></details></div><span>Hard</span></li>
 <li data-k="range-sum-query-mutable"><input aria-label="Solved: Range Sum Query - Mutable" type="checkbox"/><div><a href="https://leetcode.com/problems/range-sum-query-mutable/">Range Sum Query - Mutable</a><details class="ht"><summary>Hint</summary><div>Fenwick tree</div></details></div><span>Medium</span></li>
 <li data-k="count-of-smaller-numbers-after-self"><input aria-label="Solved: Count of Smaller Numbers After Self" type="checkbox"/><div><a href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/">Count of Smaller Numbers After Self</a><details class="ht"><summary>Hint</summary><div>Fenwick tree from the right, or merge sort</div></details></div><span>Hard</span></li>
-</ul><h4>Design a data structure</h4>
+</ul><h2>Design a data structure</h2>
 <p><a href="#design-data-structure-problems">Read the lesson</a></p>
 <ul class="pr">
 <li data-first="" data-k="insert-delete-getrandom-o1"><input aria-label="Solved: Insert Delete GetRandom O(1)" type="checkbox"/><div><a href="https://leetcode.com/problems/insert-delete-getrandom-o1/">Insert Delete GetRandom O(1)</a><details class="ht"><summary>Hint</summary><div>Move the last item into the gap</div></details></div><span>Medium, first pass</span></li>

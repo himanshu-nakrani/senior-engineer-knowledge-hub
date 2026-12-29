@@ -1,9 +1,10 @@
 title: Comparing models
 about: Reading a model card past the headline
+short: Public benchmarks give you a shortlist, not a winner. Try two or three models on your own examples. Compare quality, speed and cost for each task done correctly, then read the licence.
 level: AI
 ---
 <p>A senior AI engineer is often asked "which model should we use?" Answering well means reading past the launch headlines.</p>
-<h4>What to read on a model card or provider page</h4>
+<h2>What to read on a model card or provider page</h2>
 <ul>
 <li><strong>Size and architecture:</strong> parameter count, dense or mixture of experts (active parameters per token matter for speed and cost).</li>
 <li><strong>Context window</strong> and maximum output tokens; whether quality holds at long lengths.</li>
@@ -14,13 +15,13 @@ level: AI
 <li><strong>Price</strong> per million input and output tokens, caching discounts, batch discounts, and rate limits.</li>
 <li><strong>Known limitations and safety notes.</strong></li>
 </ul>
-<h4>Reading benchmarks honestly</h4>
+<h2>Reading benchmarks honestly</h2>
 <ul>
 <li>Public benchmarks (general knowledge, maths, coding, agentic tasks, long-context retrieval) show broad ability, but can be contaminated (test questions leaked into training) or tuned for.</li>
 <li>Crowd-sourced head-to-head rankings reflect chat preference, which rewards style as well as correctness.</li>
-<li>The only benchmark that decides your choice is <strong>your own eval set</strong> run on your own task, with latency and cost per successful task measured alongside quality.</li>
+<li>The only benchmark that decides your choice is <strong>your own eval set</strong>, run on your own task. Measure latency and cost per successful task alongside quality.</li>
 </ul>
-<h4>A model selection sheet</h4>
+<h2>A model selection sheet</h2>
 <p>Example numbers. Fill in your own from an eval run.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">p95 latency</th><th scope="col">Cost per 1k tasks</th><th scope="col">Notes</th></tr></thead><tbody>
 <tr><td>large-A</td><td data-l="Accuracy">92%</td><td data-l="p95 latency">6.1 s</td><td data-l="Cost per 1k tasks">$18.40</td><td data-l="Notes">Best on hard multi-step cases</td></tr>
@@ -28,6 +29,6 @@ level: AI
 <tr><td>small-C</td><td data-l="Accuracy">78%</td><td data-l="p95 latency">0.8 s</td><td data-l="Cost per 1k tasks">$0.60</td><td data-l="Notes">Fine for the classification step only</td></tr>
 </tbody></table></div>
 <p><strong>Decision:</strong> small-C classifies every task, mid-B answers, and large-A takes the 8% or so where mid-B's self-check fails. Cost per 1,000 tasks is $0.60 + $4.10 + 8% × $18.40, about $6.20: a third of sending everything to large-A. Then run the eval set on the whole pipeline, because its accuracy is something you measure, not something you average.</p>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>A new model tops the leaderboards. How do you decide whether to switch?</summary><div>Run your own eval set on it with your current prompts, then with prompts lightly adapted, since the old ones are tuned to the old model. Compare quality, cost per successful task, latency and refusals. Read 30 differences yourself. If it wins, release it to a small share of traffic, watch online measures, and keep the old one ready. Expect the whole thing to take days, not an afternoon.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Read two model cards and fill in the selection sheet for a task you care about, with at least 30 of your own test cases.</p></aside>

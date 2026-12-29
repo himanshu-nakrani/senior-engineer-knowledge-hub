@@ -1,10 +1,11 @@
 title: Measuring a model properly
 about: The right split, the right metric, and an honest range
+short: Test on data the model has never seen, split the way it'll be used in real life. Report a range, not one number. With rare events accuracy misleads, so look at precision and recall.
 level: AI
 ---
 <p>A model is only as good as the way you measured it. This is where experienced candidates separate themselves, because anyone can call <code>fit</code>.</p>
-<h4>Two scores you should be able to write</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<h2>Two scores you should be able to write</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 
 def roc_auc(y, score):
     """The chance that a random positive scores above a random negative."""
@@ -22,13 +23,13 @@ def interval(metric, y, score, rounds=1000, seed=0):
     rng = np.random.default_rng(seed)
     picks = (rng.integers(len(y), size=len(y)) for _ in range(rounds))
     return np.percentile([metric(y[i], score[i]) for i in picks], [2.5, 97.5])</code></pre></div>
-<p><strong>ROC-AUC</strong> is a probability: pick one positive and one negative at random, and it's the chance that the positive gets the higher score. <strong>Average precision</strong> looks only at the top of the list, which is what you care about when positives are rare.</p>
-<h4>Why AUC can fool you</h4>
+<ul><li><strong>ROC-AUC</strong> is a probability: pick one positive and one negative at random, and it's the chance that the positive gets the higher score.</li><li><strong>Average precision</strong> looks only at the top of the list, which is what you care about when positives are rare.</li></ul>
+<h2>Why AUC can fool you</h2>
 <p>Suppose 100 frauds hide in 100,000 payments. A model that catches 90 of them while wrongly flagging 2% of the good ones looks excellent on the <abbr title="receiver operating characteristic">ROC</abbr> curve. But 2% of 99,900 is about 2,000 alerts, so only 90 of 2,088 are real: 4% precision. The review team would switch it off. Always turn the metric into "alerts a day, and how many are right".</p>
-<h4 id="try-threshold">Try it: where would you set the bar?</h4>
+<h2 id="try-threshold">Try it: where would you set the bar?</h2>
 <p>Move the threshold and read what lands on the review team. Then make fraud rarer and look at precision again.</p>
 <div class="demo" data-lab="threshold" data-card="Move a fraud threshold and count the false alarms"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Splitting the data the way it will be used</h4>
+<h2>Splitting the data the way it will be used</h2>
 <div class="tw"><table><thead><tr><th scope="col">Situation</th><th scope="col">Split</th></tr></thead><tbody>
 <tr><td>Rows are independent, one per customer</td><td>Random, keeping the class balance</td></tr>
 <tr><td>Several rows per customer, patient or device</td><td>By group. All rows of one person stay on one side</td></tr>
@@ -36,13 +37,14 @@ def interval(metric, y, score, rounds=1000, seed=0):
 <tr><td>You'll meet new shops or cities</td><td>Hold out whole shops or cities</td></tr>
 <tr><td>Small data and many models to compare</td><td>Nested cross-validation: the inner loop tunes, the outer loop judges</td></tr>
 </tbody></table></div>
-<h4>Is the improvement real?</h4>
-<p>The <code>interval</code> function draws the test set again and again with replacement and shows how much the score moves. With 300 rows, an AUC of 0.67 came with an interval from 0.61 to 0.73. If two models are closer together than that, you can't tell them apart yet. Compare them <strong>on the same rows</strong> each round and look at the interval of the difference: it's much narrower.</p>
-<h4>Calibration</h4>
+<h2>Is the improvement real?</h2>
+<p>The <code>interval</code> function draws the test set again and again with replacement and shows how much the score moves. With 300 rows, an AUC of 0.67 came with an interval from 0.61 to 0.73.</p>
+<p>If two models are closer together than that, you can't tell them apart yet. Compare them <strong>on the same rows</strong> each round and look at the interval of the difference: it's much narrower.</p>
+<h2>Calibration</h2>
 <p>Group predictions into ten buckets. Of the cases scored about 0.3, did 30% happen? Boosted trees and neural networks are often overconfident, and resampling to fix class balance breaks the probabilities completely. Repair it on held-out data with Platt scaling (little data) or isotonic regression (lots). It matters whenever a probability is multiplied by money.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Offline the new model is 1% better on AUC. Do you ship it?</summary><div>Not on that alone. Check the interval of the difference on the same rows. See where the gain is: at the threshold you use, or in a part of the list nobody acts on? Look at important groups, because an average can hide one that got worse. Check calibration, latency and cost. If it all holds, run an online test with the business measure decided beforehand.</div></details>
 <details><summary>You oversampled the rare class and precision collapsed in production. Why?</summary><div>The model learned from data where, say, half the cases were positive, so its probabilities are far too high for a world where 1% are. The ranking may be fine. Either choose the threshold on data with the true balance, or recalibrate there. Often you don't need resampling at all: train on the real balance and move the threshold.</div></details>
 </div>
 <aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Tuning on the test set a little every day.</li><li>Averaging a metric over groups of very different size.</li><li>Reporting accuracy when 99% of cases are one class.</li></ul></aside>
-<aside class="note try"><p class="lab">Check yourself</p><p>For a model you've worked on, write one sentence that a manager would understand: how many alerts a day, how many are right, and how many real cases you miss.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>For a model you've worked on, write one sentence that a manager would understand. Say how many alerts there are a day, how many are right, and how many real cases you miss.</p></aside>

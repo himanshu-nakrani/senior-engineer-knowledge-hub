@@ -1,26 +1,27 @@
 title: Trending topics and ad clicks
 about: One stream: fast and rough, or slow and exact
+short: Both count a fast stream of events, but the needs are opposite. Trending can be rough and must be quick. Ad clicks are billed, so they must be exact and can take a few minutes. Give each its own path.
 level: Senior
 ---
 <p>Two problems with the same stream and opposite needs. Trending must be <strong>fast</strong> and roughly right. Ad clicks are billed, so they must be <strong>right</strong> and may take a few minutes. Interviewers like asking for one and then changing it to the other.</p>
 <p><strong>Estimates:</strong> 1 million events a second at peak, 100 bytes each: 100 MB a second, 8.6 TB a day. Too much to update a database row for each event.</p>
-<h4>Shared part</h4>
+<h2>Shared part</h2>
 <p>Events go to a log such as Kafka. A stream job counts by key in one-minute windows, in memory, with checkpoints, and writes only the totals. That turns a million events a second into perhaps 50,000 rows a minute. See <a href="#stream-processing-windows-watermarks">stream processing</a>.</p>
-<h4>Trending: approximate and quick</h4>
+<h2>Trending: approximate and quick</h2>
 <ul>
 <li>Count with a count-min sketch, a few megabytes for any number of topics. It never counts too low, only slightly too high.</li>
 <li>Keep a heap of the best few hundred on each worker and merge them.</li>
 <li><strong>Trending isn't popular.</strong> "Weather" is always popular. Compare each topic with its own normal level for this hour, or the list never changes.</li>
 <li>Bots will try to get on it. Count people, not posts, and limit new accounts.</li>
 </ul>
-<h4>Ad clicks: exact and provable</h4>
+<h2>Ad clicks: exact and provable</h2>
 <ul>
 <li><strong>Duplicates:</strong> each click carries an ID created when the ad was shown. Remember IDs for a day and count each once.</li>
 <li><strong>Late events:</strong> a phone was offline. Use the time of the click, wait a few minutes with a watermark, and correct the window when something later arrives. Tell customers when a number is final.</li>
 <li><strong>One hot advertiser:</strong> split its key into parts, count each, and add up in a second step.</li>
 <li><strong>Check it:</strong> keep raw events in cheap storage and recount every night. If the two differ by more than, say, 0.1%, someone is told before the invoice goes out.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Your stream job crashes halfway through a window. Are clicks lost or counted twice?</summary><div>Neither, if three things hold. It saves its counts and its position in the log together. After a crash it goes back to that position and reads again. And it writes totals by overwriting the row for (window, ad), not by adding to it. Repeating the work then gives the same result.</div></details>
 <details><summary>The customer sees 10,482 clicks and their own system shows 9,900. What do you say?</summary><div>That both can be right, and here's how they differ. Their page may count loads, not clicks; people leave before it loads; blockers stop their script; the time zones differ. Then show the record: the raw events exist, with repeats and known bots removed. Being able to answer this is the reason for keeping them.</div></details>
 </div>

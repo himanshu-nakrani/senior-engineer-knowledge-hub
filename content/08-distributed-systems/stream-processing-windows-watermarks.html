@@ -1,19 +1,22 @@
 title: Stream processing
 about: Windows, late events and exactly-once results
+short: Stream processing computes results while events are still arriving. Events come late and out of order, so group them by when they happened. A watermark decides how long to wait before you give an answer.
 level: Senior
 ---
 <p>Batch asks "what happened yesterday?" Streaming asks the same question continuously. The hard part isn't speed; it's that events arrive late and out of order, so you never know whether you've seen everything.</p>
-<h4>Two clocks</h4>
-<p><strong>Event time</strong> is when something happened. <strong>Processing time</strong> is when you saw it. A phone in a tunnel sends its 10:02 click at 10:09. Group by processing time and your numbers change with network conditions, and replaying the data gives different answers. Group by event time and you have to decide how long to wait.</p>
-<h4>Windows</h4>
+<h2>Two clocks</h2>
+<ul><li><strong>Event time</strong> is when something happened.</li><li><strong>Processing time</strong> is when you saw it.</li></ul>
+<p>A phone in a tunnel sends its 10:02 click at 10:09. Group by processing time and your numbers change with network conditions, and replaying the data gives different answers. Group by event time and you have to decide how long to wait.</p>
+<h2>Windows</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Window</th><th scope="col">Shape</th><th scope="col">Example</th></tr></thead><tbody>
 <tr><td>Tumbling</td><td data-l="Shape">Fixed, no overlap</td><td data-l="Example">Orders per minute</td></tr>
 <tr><td>Hopping (sliding)</td><td data-l="Shape">Fixed, overlapping</td><td data-l="Example">Average over the last 10 minutes, updated each minute</td></tr>
 <tr><td>Session</td><td data-l="Shape">Ends after a gap in activity</td><td data-l="Example">One user's visit, closed after 30 quiet minutes</td></tr>
 </tbody></table></div>
-<h4>Watermarks: deciding when a window is finished</h4>
-<p>A <strong>watermark</strong> of 10:05 says "I don't expect any more events from before 10:05". When it passes the end of a window, the result is emitted. It's usually the latest event time seen minus an allowance, such as 30 seconds. A bigger allowance is more complete and slower; a smaller one is quicker and drops more. Late events can be discarded, sent to a side output, or used to issue a corrected result.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+<h2>Watermarks: deciding when a window is finished</h2>
+<p>A <strong>watermark</strong> of 10:05 says "I don't expect any more events from before 10:05". When it passes the end of a window, the result is emitted. It's usually the latest event time seen minus an allowance, such as 30 seconds.</p>
+<p>A bigger allowance is more complete and slower; a smaller one is quicker and drops more. Late events can be discarded, sent to a side output, or used to issue a corrected result.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import defaultdict
 
 class TumblingCount:                          # event-time windows with a watermark
     def __init__(self, size, allowance):
@@ -28,11 +31,12 @@ class TumblingCount:                          # event-time windows with a waterm
         mark = self.max_ts - self.allowance
         done = sorted(w for w in self.open if w[0] + self.size &lt;= mark)
         return [(start, key, self.open.pop((start, key))) for start, key in done]</code></pre></div>
-<h4>State and "exactly once"</h4>
-<p>Counts, joins and de-duplication need memory that survives a crash. Flink keeps state beside each worker and regularly takes a consistent <strong>checkpoint</strong> of all state together with the input positions. After a failure it restores the checkpoint and rewinds the input to match. Each event then affects the <em>state</em> exactly once, even though some are processed twice. For the outside world to see that too, the output must be transactional or idempotent.</p>
-<h4>Joins</h4>
-<p>Joining two streams (ad views and clicks) means holding both sides for a time limit, say one hour. Joining a stream to a table (orders to customer details) means deciding whether you want the customer as they are now or as they were when the order was placed.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>State and "exactly once"</h2>
+<p>Counts, joins and de-duplication need memory that survives a crash. Flink keeps state beside each worker and regularly takes a consistent <strong>checkpoint</strong> of all state together with the input positions. After a failure it restores the checkpoint and rewinds the input to match.</p>
+<p>Each event then affects the <em>state</em> exactly once, even though some are processed twice. For the outside world to see that too, the output must be transactional or idempotent.</p>
+<h2>Joins</h2>
+<p>Joining two streams (ad views and clicks) means holding both sides for a time limit, say one hour. Joining a stream to a table, such as orders to customer details, needs a decision. Do you want the customer as they are now, or as they were when the order was placed?</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Do you need Flink, or will something simpler do?</summary><div>Many "streaming" needs are met by a query that runs every minute, or a consumer that updates counters in Postgres or Redis. Use Kafka Streams when it's Kafka in, Kafka out, and you'd like it to run inside your own service. Reach for Flink when you need large state, event-time windows across sources, or joins with exactly-once results.</div></details>
 <details><summary>Your windowed counts stopped appearing, but events are still arriving. Why?</summary><div>The watermark is stuck. It's the minimum across all input partitions, so one idle partition holds back everything. Mark idle sources as idle so they're left out. Also check for a single event with a bad timestamp: one far in the future pushes the watermark ahead, and everything normal is then treated as late.</div></details>
 </div>

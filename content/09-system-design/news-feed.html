@@ -1,32 +1,34 @@
 title: News feed
 about: Push, pull, and what to do about celebrities
+short: Should you build each person's feed when someone posts, or when they open it? Do it on posting for most accounts, and on opening for accounts with huge followings. That mix is the heart of the answer.
 level: Senior
 ---
 <p><strong>Requirements:</strong> people follow others, post text and pictures, and open a feed of posts from the people they follow, newest first or ranked. 300 million people a day, each opening the feed ten times and posting 0.5 times. The feed loads in under 300 ms.</p>
 <p><strong>Estimates:</strong> 3 billion feed reads a day is 35,000 a second. 150 million posts a day is 1,700 a second. So reading happens 20 times as often as writing.</p>
-<h4>The main choice: work when someone posts, or when someone reads?</h4>
+<h2>The main choice: work when someone posts, or when someone reads?</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">Push (fan-out on write)</th><th scope="col">Pull (fan-out on read)</th></tr></thead><tbody>
 <tr><td>How</td><td data-l="Push (fan-out on write)">When someone posts, add the post's ID to the feed of every follower</td><td data-l="Pull (fan-out on read)">When someone opens the feed, fetch recent posts from everyone they follow and merge them</td></tr>
 <tr><td>Reading</td><td data-l="Push (fan-out on write)">Very fast: one list</td><td data-l="Pull (fan-out on read)">Slow: many queries and a merge</td></tr>
 <tr><td>Posting</td><td data-l="Push (fan-out on write)">Expensive for people with millions of followers</td><td data-l="Pull (fan-out on read)">Cheap</td></tr>
 </tbody></table></div>
 <p>Real systems do both. Push for ordinary people. For celebrities, say above 100,000 followers, don't copy anything. When someone opens their feed, merge their list with recent posts from the few celebrities they follow.</p>
-<h4>The path of a post</h4>
+<h2>The path of a post</h2>
 <ol>
 <li>The post is saved. Its pictures go to object storage, behind a <abbr title="content delivery network: copies of your files near users">CDN</abbr>.</li>
 <li>An event, "post created", goes to a log such as Kafka.</li>
 <li>Workers look up the followers and add the post's ID to each one's list in Redis. A list keeps about 800 IDs.</li>
 <li>Opening the feed reads that list, adds celebrity posts, ranks them, and turns the IDs into full posts from a cache.</li>
 </ol>
-<h4>The celebrity threshold, with numbers</h4>
-<p>150 million posts a day with an average of 200 followers means 30 billion feed inserts a day, about 350,000 a second. That's heavy but possible with Redis pipelines. One post by an account with 50 million followers is 50 million inserts. At 350,000 a second, that's over two minutes of the whole system's capacity. Leaving out accounts above 100,000 followers removes a tiny share of posts and most of the spikes.</p>
-<h4>Details they ask about</h4>
+<h2>The celebrity threshold, with numbers</h2>
+<p>150 million posts a day with an average of 200 followers means 30 billion feed inserts a day, about 350,000 a second. That's heavy but possible with Redis pipelines.</p>
+<p>One post by an account with 50 million followers is 50 million inserts. At 350,000 a second, that's over two minutes of the whole system's capacity. Leaving out accounts above 100,000 followers removes a tiny share of posts and most of the spikes.</p>
+<h2>Details they ask about</h2>
 <ul>
 <li><strong>Ranking:</strong> collect a few hundred candidates first. Then a model scores them: how recent, how close you are to the author, how likely you are to react.</li>
 <li><strong>People who've been away for a month:</strong> skip them when copying, and build their feed when they return.</li>
 <li><strong>Deleted or private posts:</strong> check when turning IDs into posts, so nothing hidden appears.</li>
 <li><strong>Next page:</strong> remember the last post shown, not a page number.</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>A user unfollows someone. Do you clean their feed?</summary><div>Not at once. Filter when reading: drop posts from anyone they no longer follow. Tidy the stored list lazily or let it age out, since it only keeps a few hundred entries. The same check covers blocks and private accounts, and there it must be strict: check at read time, never trust the stored list.</div></details>
-</div><aside class="note try"><p class="lab">Check yourself</p><p>Work out how many feed inserts a second fan-out on write needs if the average user has 200 followers, and where you would set the celebrity cut-off.</p></aside>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Work out how many feed inserts a second fan-out on write needs if the average user has 200 followers. Then say where you would set the celebrity cut-off.</p></aside>

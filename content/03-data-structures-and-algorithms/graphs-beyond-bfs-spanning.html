@@ -1,10 +1,11 @@
 title: Spanning trees, bridges and stop limits
 about: Kruskal, Bellman-Ford, and finding the link that splits a network
+short: These are the next graph tools after BFS and Dijkstra. Kruskal connects everything at the lowest cost. Bellman-Ford handles negative costs and stop limits. A bridge is a link whose loss splits the network.
 level: Core to senior
 ---
 <p><abbr title="breadth-first search">BFS</abbr>, topological sort and Dijkstra cover most interviews. These are the next ones, for harder loops and for work on networks, routes and dependencies.</p>
-<h4>Connect everything as cheaply as possible, and paths with a limit</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def minimum_spanning_tree(n, edges):                  # Kruskal: edges are (cost, a, b)
+<h2>Connect everything as cheaply as possible, and paths with a limit</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def minimum_spanning_tree(n, edges):                  # Kruskal: edges are (cost, a, b)
     parent = list(range(n))
     def find(x):
         while parent[x] != x:
@@ -32,8 +33,8 @@ def cheapest_flight(n, flights, src, dst, stops):
     return dist[dst] if dist[dst] &lt; float("inf") else -1</code></pre></div>
 <p><strong>Kruskal</strong> takes the cheapest link that joins two separate groups, until everything is one group. It's greedy and it's right: for any group, the cheapest link that leaves it can always be part of a best answer.</p>
 <p><strong>Bellman-Ford</strong> relaxes every edge again and again. After k rounds you have the best route with at most k edges, which is just what "at most k stops" asks for. It also accepts negative costs. After V − 1 rounds, with V nodes, every best route is found. If one more round still improves something, there's a negative cycle.</p>
-<h4>Which single link would split the network?</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def bridges(n, edges):                                # links whose loss splits the network
+<h2>Which single link would split the network?</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def bridges(n, edges):                                # links whose loss splits the network
     graph = [[] for _ in range(n)]
     for i, (a, b) in enumerate(edges):
         graph[a].append((b, i)); graph[b].append((a, i))
@@ -57,7 +58,7 @@ def cheapest_flight(n, flights, src, dst, stops):
             walk(node, -1)
     return out</code></pre></div>
 <p>Number the nodes in the order you reach them. For each one, <code>low</code> is the earliest node reachable from below without using the link you came by. If a child can't reach above itself, the link to it is a bridge.</p>
-<h4>Choosing a shortest-path method</h4>
+<h2>Choosing a shortest-path method</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Edges</th><th scope="col">Use</th><th scope="col">Cost</th></tr></thead><tbody>
 <tr><td>All cost the same</td><td data-l="Use">BFS</td><td data-l="Cost">V + E</td></tr>
 <tr><td>Cost 0 or 1</td><td data-l="Use">BFS with a double-ended queue: 0 goes in front, 1 at the back</td><td data-l="Cost">V + E</td></tr>
@@ -67,11 +68,11 @@ def cheapest_flight(n, flights, src, dst, stops):
 <tr><td>Between all pairs, few nodes</td><td data-l="Use">Floyd-Warshall</td><td data-l="Cost">V³</td></tr>
 <tr><td>No cycles</td><td data-l="Use">Topological order, then one pass</td><td data-l="Cost">V + E</td></tr>
 </tbody></table></div>
-<h4 id="try-path-finding">Try it: three ways across a map</h4>
+<h2 id="try-path-finding">Try it: three ways across a map</h2>
 <p>Mud costs 5 to enter and a clear cell costs 1. Draw some of each, then switch the method. Look at how many cells each one had to check.</p>
 <div class="demo" data-lab="path-finding" data-card="Draw walls and mud, then compare BFS, Dijkstra and A*"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>How do you find groups of services that all depend on each other in a circle?</summary><div>Those are strongly connected components: groups in which every node can reach every other. Tarjan's algorithm finds them in one depth-first pass with the same idea as bridges. Any group larger than one is a cycle. Collapse each group into one node and what's left has no cycles, so you can order it.</div></details>
 <details><summary>Dijkstra is too slow on your graph. What can you do?</summary><div>Stop as soon as the target leaves the heap. Search from both ends at once. If you can estimate the distance left, use A*. If the graph rarely changes and is queried often, prepare it in advance with shortcuts, as map services do.</div></details>
 </div>
-<aside class="note try"><p class="lab">Check yourself</p><p>Given 0-1 costs on a grid (0 to follow the arrow in a cell, 1 to change it), find the cheapest path from corner to corner with a double-ended queue.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Each cell of a grid holds an arrow. Following it costs 0, and changing it costs 1. Find the cheapest path from corner to corner with a double-ended queue.</p></aside>

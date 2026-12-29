@@ -1,11 +1,13 @@
 title: Quantisation in depth
 about: Fewer bits, and what you lose
+short: Quantisation stores a model's numbers in fewer bits, so it needs less memory and often runs faster. Eight bits loses almost nothing. Four bits costs a little, mostly on maths, code and long reasoning, so test it on your own task.
 level: AI
 ---
 <p>Quantisation stores weights (and sometimes activations and the <abbr title="key-value">KV</abbr> cache) in fewer bits. It's the main reason large models run on a single GPU or a laptop.</p>
-<h4>The core idea</h4>
-<p>Map a range of floating-point values onto a small set of integers using a <strong>scale</strong> (and sometimes a <strong>zero point</strong>): <code>q = round(w / scale)</code>, and <code>w ≈ q × scale</code> when used. A single outlier weight stretches the range and wastes precision for everything else, so modern methods quantise in small <strong>groups</strong> (e.g. 64 or 128 weights per scale).</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+<h2>The core idea</h2>
+<p>Map a range of floating-point values onto a small set of integers. You need a <strong>scale</strong>, and sometimes a <strong>zero point</strong>. The sums are <code>q = round(w / scale)</code>, and <code>w ≈ q × scale</code> when used.</p>
+<p>A single outlier weight stretches the range and wastes precision for everything else, so modern methods quantise in small <strong>groups</strong> (e.g. 64 or 128 weights per scale).</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import numpy as np
 def quantize_int4(w, group=128):
     w = w.reshape(-1, group)
     scale = np.abs(w).max(axis=1, keepdims=True) / 7        # int4 symmetric range -8..7
@@ -16,7 +18,7 @@ def dequantize(q, scale): return (q * scale).reshape(-1)
 w = np.random.randn(4096 * 128).astype(np.float32)
 q, s = quantize_int4(w)
 print(np.abs(w - dequantize(q, s)).mean())                  # average error per weight</code></pre></div>
-<h4>Methods you'll meet</h4>
+<h2>Methods you'll meet</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Method</th><th scope="col">What it does</th><th scope="col">Where you see it</th></tr></thead><tbody>
 <tr><td>INT8 / FP8</td><td data-l="What it does">8-bit weights and often activations; little quality loss</td><td data-l="Where you see it">Production GPU serving on recent hardware</td></tr>
 <tr><td>GPTQ</td><td data-l="What it does">4-bit, adjusts remaining weights to compensate for each rounding error, using calibration data</td><td data-l="Where you see it">GPU inference</td></tr>
@@ -25,13 +27,13 @@ print(np.abs(w - dequantize(q, s)).mean())                  # average error per 
 <tr><td>NF4 (bitsandbytes)</td><td data-l="What it does">4-bit format suited to normally distributed weights</td><td data-l="Where you see it"><abbr title="LoRA on a quantised model">QLoRA</abbr> fine-tuning</td></tr>
 <tr><td>KV-cache quantisation</td><td data-l="What it does">Stores keys and values in 8 or 4 bits</td><td data-l="Where you see it">Long-context serving, more requests per GPU</td></tr>
 </tbody></table></div>
-<h4>Trade-offs</h4>
+<h2>Trade-offs</h2>
 <ul>
 <li>8-bit is usually close to lossless; 4-bit costs a little quality, more on maths, code and long reasoning; below 4 bits quality drops quickly.</li>
 <li>A larger model at 4-bit often beats a smaller model at 16-bit for the same memory.</li>
 <li>Speed gains come mainly from moving fewer bytes during decoding, which is memory-bandwidth bound.</li>
 <li><strong>Always re-run your task evals</strong> after quantising; average benchmark scores can hide drops on your specific task.</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>You quantised to 4-bit and one task got much worse while the average hardly moved. What do you do?</summary><div>Trust the task. Try a format that protects sensitive weights (AWQ, or a mixed scheme that keeps some layers in 8-bit), use calibration data that looks like your real prompts, or use 8-bit if it fits. If only one task suffers, send that task to an unquantised model and keep the savings on the rest.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Add one outlier of 50 to the example weights and rerun it with group sizes of 128 and 4,096. Explain the difference in error.</p></aside>

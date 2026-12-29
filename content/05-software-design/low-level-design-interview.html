@@ -1,13 +1,15 @@
 title: The low-level design interview
 about: A method for the 60-minute round, with a worked example
+short: You design the classes for a small system, such as a parking lot, in about an hour. Agree what's in scope, find the entities, sketch how they talk, then code the main path. Expect a new requirement near the end.
 level: Core to senior
 asked: Low-level design came up in 3 of 59 AI interview reports
 ---
-<h4>Method (45–60 minutes)</h4>
+<h2>Method (45–60 minutes)</h2>
 <ol><li><strong>Requirements:</strong> list use cases and what's out of scope. Ask about scale only if it changes the design.</li><li><strong>Entities:</strong> nouns become classes; verbs become methods.</li><li><strong>Relationships:</strong> has-a, is-a, one-to-many.</li><li><strong>Class diagram:</strong> fields and key methods, interfaces where behaviour varies.</li><li><strong>Code the core flows</strong> with clean interfaces.</li><li><strong>Extensions:</strong> concurrency, new types, persistence.</li></ol>
-<h4>Worked example: parking lot</h4>
-<p><strong>Requirements:</strong> multiple floors; spot sizes small, medium, large; vehicles bike, car, truck; issue a ticket on entry; compute fee on exit by hourly rate; show free spots per floor.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from enum import Enum
+<h2>Worked example: parking lot</h2>
+<p><strong>Requirements:</strong> </p>
+<ul><li>Several floors, with small, medium and large spots.</li><li>Bikes, cars and trucks.</li><li>A ticket on entry, and a fee by the hour on exit.</li><li>A display of free spots on each floor.</li></ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from enum import Enum
 from dataclasses import dataclass, field
 from datetime import datetime
 import threading, uuid, math
@@ -75,16 +77,16 @@ class ParkingLot:
 <li>Searching every spot is slow. A heap of free spots for each size finds the best one in O(log n).</li>
 <li>To survive a restart, store tickets in a database, with a unique constraint on the spot of an active ticket.</li>
 </ul>
-<h4>Practise these LLD problems</h4>
+<h2>Practise these LLD problems</h2>
 <ul>
 <li><strong>Things with states:</strong> elevator, vending machine, ATM</li>
 <li><strong>Games:</strong> tic-tac-toe, snake and ladder, chess</li>
 <li><strong>Bookings and sharing:</strong> library, cinema seats (BookMyShow), shared expenses (Splitwise)</li>
 <li><strong>Building blocks:</strong> rate limiter, <abbr title="least recently used">LRU</abbr> cache, logger with levels, key-value store with expiry, publish-subscribe queue, in-memory file system</li>
 </ul>
-<h4>Second example: Splitwise in one page</h4>
+<h2>Second example: Splitwise in one page</h2>
 <p><strong>Key insight:</strong> store who owes what as one net balance per person. Settling up is then a matching problem between people who are owed and people who owe.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import defaultdict
 import heapq
 
 class Split:                                   # strategy: how one expense is divided
@@ -121,6 +123,6 @@ class Group:
             if -c &gt; pay: heapq.heappush(owed, (c + pay, creditor))
             if -d &gt; pay: heapq.heappush(owes, (d + pay, debtor))
         return out</code></pre></div>
-<p><strong>Say this out loud:</strong> money is an integer number of paise; shares always add up to the total; balances across a group always sum to zero, which makes a good test. The greedy settlement needs at most n − 1 payments. Finding the true minimum is NP-hard, so nobody expects it.</p><h4>Interview question</h4><div class="qa">
+<p><strong>Say this out loud:</strong> money is an integer number of paise. Shares always add up to the total. Balances across a group always sum to zero, which makes a good test. The greedy settlement needs at most n − 1 payments. Finding the true minimum is NP-hard, so nobody expects it.</p><h2>Interview question</h2><div class="qa">
 <details><summary>How do you show concurrency awareness in an LLD round without overdoing it?</summary><div>Name the one or two operations where a race would cost something: the same spot, seat or balance updated twice. Protect exactly those with a lock or a conditional update, explain the scope, and mention what replaces the lock when there are several servers (a database constraint). Making every method synchronized suggests you don't know where the danger is.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Close this page and design Splitwise from memory in 60 minutes: users, groups, expenses split equally, exactly or by percentage, and a "simplify debts" function.</p></aside>

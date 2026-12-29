@@ -1,5 +1,6 @@
 title: Resilience patterns
 about: Timeouts, retries, circuit breakers and shedding load
+short: Something you depend on will fail. Set a timeout on every call, and retry a few times with random waits. Stop calling what's clearly down, and turn some work away early rather than fail for everyone.
 level: Senior
 ---
 <ul>
@@ -12,7 +13,7 @@ level: Senior
 <li><strong>Graceful degradation:</strong> if recommendations are down, show bestsellers. If the LLM is down, fall back to search results.</li>
 <li><strong>Hedged requests:</strong> for tail latency, send a second request to another replica if the first is slower than the p95.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import time
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import time
 
 class CircuitBreaker:
     def __init__(self, threshold=5, cooldown=30):
@@ -28,10 +29,12 @@ class CircuitBreaker:
             self.fail += 1
             if self.fail &gt;= self.threshold: self.opened = time.monotonic()
             raise</code></pre></div>
-<h4>How retries turn a blip into an outage</h4>
-<p>A request passes through three services on its way to the database, and each one tries its next hop three times. If the database slows down, one user click can become 3 × 3 × 3 = 27 database calls. A database that was struggling now has up to 27 times the load. So retry at one layer only. Cap retries at around 10% of traffic. And pass the time that's left down with each call, so nobody works on a request the user has given up on.</p>
-<h4>Metastable failure</h4>
-<p>Sometimes the trigger goes away and the system stays down: caches are cold, queues are full of expired work, and retries keep it pinned. Adding servers may not help. The way out is to cut load sharply (block most traffic, drop old queue entries), let it recover, then let users back in stages. Knowing you may need this, and having the switch ready, is worth a lot in a real incident.</p><h4>Interview questions</h4><div class="qa">
+<h2>How retries turn a blip into an outage</h2>
+<p>A request passes through three services on its way to the database, and each one tries its next hop three times. If the database slows down, one user click can become 3 × 3 × 3 = 27 database calls. A database that was struggling now has up to 27 times the load.</p>
+<p>So retry at one layer only. Cap retries at around 10% of traffic. And pass the time that's left down with each call, so nobody works on a request the user has given up on.</p>
+<h2>Metastable failure</h2>
+<p>Sometimes the trigger goes away and the system stays down: caches are cold, queues are full of expired work, and retries keep it pinned. Adding servers may not help.</p>
+<p>The way out is to cut load sharply (block most traffic, drop old queue entries), let it recover, then let users back in stages. Knowing you may need this, and having the switch ready, is worth a lot in a real incident.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>A downstream service starts taking 5 seconds. How does your service stay up?</summary><div>Timeouts cut each call at the budget; the circuit breaker opens after repeated timeouts so calls fail instantly; a bulkhead keeps the rest of the service's pools free; a fallback returns cached or default data; alerts fire on the error rate. Without these, threads pile up waiting and the whole service goes down with its dependency: a cascading failure.</div></details>
 <details><summary>How do you set a timeout?</summary><div>Start from what the caller can wait, not from what the dependency usually takes. Give each call a share of that budget, somewhat above the dependency's p99 so you don't cut off healthy requests. Set connect timeouts separately and short (a few hundred milliseconds in one region). Then watch how often it fires: never means it's too long to protect you.</div></details>
 <details><summary>Your service is overloaded. Which requests do you drop?</summary><div>The ones that matter least or have waited longest. Rank traffic (checkout above browsing above prefetch), reject early and cheaply before doing work, and when the queue is long serve the newest first, because the oldest callers have probably given up. Return 503 with Retry-After so clients back off.</div></details>

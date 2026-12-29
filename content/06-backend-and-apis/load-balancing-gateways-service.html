@@ -1,12 +1,13 @@
 title: Load balancing, gateways and discovery
 about: Getting each request to a healthy server
+short: A load balancer spreads requests over several servers and skips the unhealthy ones. An API gateway adds shared jobs such as login and rate limits. Keep health checks simple, or one slow dependency can take every server out.
 level: Core to senior
 ---
-<p>Between a client and your code sit several components that all "send traffic somewhere". Knowing which decides what makes both design interviews and outages easier.</p><figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="Request path from client through CDN, load balancer, API, cache and database" role="img" viewBox="0 0 760 170">
+<p>Between a client and your code sit several components that all "send traffic somewhere". Knowing which decides what makes both design interviews and outages easier.</p><figure><div aria-label="Diagram" class="fg" role="group"><svg aria-label="Request path from client through CDN, load balancer, API, cache and database" role="img" viewBox="0 0 760 170">
 <rect class="bx" height="44" rx="6" width="90" x="10" y="60"></rect><text text-anchor="middle" x="55" y="87">Client</text>
 <rect class="bx" height="44" rx="6" width="90" x="130" y="60"></rect><text text-anchor="middle" x="175" y="87">CDN</text>
 <rect class="bxa" height="44" rx="6" width="110" x="250" y="60"></rect><text text-anchor="middle" x="305" y="80">Load</text><text text-anchor="middle" x="305" y="96">balancer</text>
-<rect class="bxa" height="44" rx="6" width="110" x="390" y="60"></rect><text text-anchor="middle" x="445" y="80">API service</text><text class="sm" text-anchor="middle" x="445" y="96">stateless, N copies</text>
+<rect class="bxa" height="44" rx="6" width="110" x="390" y="60"></rect><text text-anchor="middle" x="445" y="80">API service</text><text class="sm" text-anchor="middle" x="445" y="96">stateless copies</text>
 <rect class="bxg" height="40" rx="6" width="100" x="540" y="10"></rect><text text-anchor="middle" x="590" y="35">Redis cache</text>
 <rect class="bxg" height="40" rx="6" width="100" x="540" y="65"></rect><text text-anchor="middle" x="590" y="90">Database</text>
 <rect class="bxs" height="40" rx="6" width="100" x="540" y="120"></rect><text text-anchor="middle" x="590" y="145">Queue</text>
@@ -21,14 +22,14 @@ level: Core to senior
 <tr><td>API gateway</td><td data-l="Decides">Whether the request is allowed at all</td><td data-l="Examples">Kong, Apigee, AWS API Gateway</td></tr>
 <tr><td>Service mesh</td><td data-l="Decides">How one service calls another</td><td data-l="Examples">Istio, Linkerd</td></tr>
 </tbody></table></div>
-<h4>Choosing a machine</h4>
+<h2>Choosing a machine</h2>
 <ul>
 <li><strong>Round robin:</strong> fine when requests cost about the same.</li>
 <li><strong>Least outstanding requests:</strong> better when some take far longer. A slow machine naturally receives less.</li>
 <li><strong>Two random choices:</strong> pick two machines at random and use the less busy one. Nearly as good as knowing everything, with almost no coordination, so many load balancers can do it independently.</li>
 <li><strong>Consistent hashing:</strong> the same key goes to the same machine. Use it when machines hold a warm cache.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import bisect, hashlib
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import bisect, hashlib
 
 class Ring:                                     # consistent hashing with virtual nodes
     def __init__(self, nodes, vnodes=150):
@@ -40,11 +41,11 @@ class Ring:                                     # consistent hashing with virtua
         i = bisect.bisect(self.keys, self._h(key)) % len(self.ring)   # next point clockwise
         return self.ring[i][1]</code></pre></div>
 <p>With <code>hash(key) % n</code>, going from 10 to 11 machines moves about 91% of keys. With the ring, it moves about 9%. Virtual nodes spread each machine around the ring so load stays even and a failed machine's keys scatter across all the others.</p>
-<h4>Health checks that don't make things worse</h4>
-<p>A <strong>shallow</strong> check asks "is this process answering?" A <strong>deep</strong> check also tests the database. Deep checks are dangerous behind a load balancer: when the database has a bad minute, every machine fails at once and the balancer removes them all. Use shallow checks to route traffic, and send dependency problems to alerts.</p>
-<h4>Finding a service</h4>
-<p>In Kubernetes, a Service name resolves through cluster DNS to a stable address, and the platform keeps the list of ready pods behind it. gRPC needs extra care: it keeps one long connection, so a layer 4 balancer pins all calls to one pod. Use client-side balancing or a layer 7 proxy such as Envoy.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Health checks that don't make things worse</h2>
+<p>A <strong>shallow</strong> check asks "is this process answering?" A <strong>deep</strong> check also tests the database. Deep checks are dangerous behind a load balancer. When the database has a bad minute, every machine fails at once, and the balancer removes them all. Use shallow checks to route traffic, and send dependency problems to alerts.</p>
+<h2>Finding a service</h2>
+<p>In Kubernetes, a Service name resolves through cluster DNS to a stable address. The platform keeps the list of ready pods behind it. gRPC needs extra care: it keeps one long connection, so a layer 4 balancer pins all calls to one pod. Use client-side balancing or a layer 7 proxy such as Envoy.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Traffic is balanced evenly by request count, but one machine is at 95% CPU. Why?</summary><div>Requests don't cost the same, the machine is weaker or has a noisy neighbour, or a few long-lived connections landed there. Check cost per request and connection counts, switch to least-outstanding-requests, and look for one heavy customer pinned by sticky sessions.</div></details>
 <details><summary>What belongs in an API gateway, and what doesn't?</summary><div>Things every request needs: <abbr title="Transport Layer Security">TLS</abbr>, authentication, rate limits, request IDs, routing, basic logging. Not business logic. Once pricing rules live in the gateway, every team needs the gateway team to ship, and you've rebuilt the monolith at the front door.</div></details>
 </div>

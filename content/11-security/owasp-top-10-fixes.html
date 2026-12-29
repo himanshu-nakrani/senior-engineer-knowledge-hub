@@ -1,8 +1,9 @@
 title: OWASP Top 10 (2025), with fixes
 about: The most common web risks and the code that stops them
+short: These are the ten most common kinds of web security hole, and how to stop each one. Broken access control comes first. If you do one thing, check on the server that this user may see this record.
 level: Core
 ---
-<p>The list was last revised in 2025. If you learned the 2021 version, two entries are new (supply chain failures and exceptional conditions) and server-side request forgery now sits inside broken access control.</p>
+<p>The list was last revised in 2025. If you learned the 2021 version, two entries are new: supply chain failures and exceptional conditions. Server-side request forgery now sits inside broken access control.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Risk</th><th scope="col">What it looks like</th><th scope="col">Fix</th></tr></thead><tbody>
 <tr><td>A01 Broken access control</td><td data-l="What it looks like">Change <code>/orders/123</code> to <code>/orders/124</code> and see someone else's order (IDOR). A "fetch this URL" feature reaches <code>169.254.169.254</code> cloud metadata or internal services (SSRF)</td><td data-l="Fix">Check ownership on the server for every request and deny by default. For SSRF, allow-list destinations, block private IP ranges, and check after resolving the name</td></tr>
 <tr><td>A02 Security misconfiguration</td><td data-l="What it looks like">Public S3 bucket, debug mode in production, default passwords</td><td data-l="Fix">Secure defaults in infrastructure as code, automated config scanning</td></tr>
@@ -16,10 +17,10 @@ level: Core
 <tr><td>A10 Mishandling of exceptional conditions</td><td data-l="What it looks like">An auth check throws and the request goes through; an error page prints a stack trace</td><td data-l="Fix">Fail closed, handle errors where they happen, show users a generic message</td></tr>
 </tbody></table></div>
 <p>Interviewers also ask about <strong>cross-site request forgery (CSRF)</strong>, where another site makes the user's browser submit a form to yours. The fix is SameSite cookies and CSRF tokens.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Wrong
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># Wrong
 cur.execute(f"SELECT * FROM users WHERE email = '{email}'")
 # Right
 cur.execute("SELECT * FROM users WHERE email = %s", (email,))</code></pre></div>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>You inherit a web app and have one day to improve its security. What do you do?</summary><div>Start with what's most common and most damaging. Check that every endpoint verifies ownership, not just login: change an ID in the URL and see. Turn on dependency scanning and patch known holes. Look for secrets in the repository and rotate them. Confirm that MFA protects admin accounts, that debug pages are off, and that login attempts are limited. Then write down what you didn't get to, ranked by risk.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Run a deliberately vulnerable app such as <abbr title="Open Worldwide Application Security Project">OWASP</abbr> Juice Shop on your own machine, and exploit then explain one access-control flaw and one injection.</p></aside>

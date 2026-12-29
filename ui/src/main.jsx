@@ -62,9 +62,13 @@ function App() {
         run: () => setOpen('deck'),
       },
       {
-        title: 'Switch between light and dark',
-        about: 'Or follow your device',
-        run: () => $('#theme').click(),
+        title: 'Reading settings',
+        about: 'Dark or light, text size, spacing, high contrast and clearer letters',
+        body:
+          'Dark mode or a light theme, bigger text size, a clearer font, more spacing and high contrast.' +
+          ' For accessibility and dyslexia.',
+        weight: 20,
+        run: () => $('#read').showPopover(),
       },
       {
         title: 'Take a timed mock interview',

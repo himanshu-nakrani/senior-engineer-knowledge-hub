@@ -1,9 +1,10 @@
 title: Sweep line: events on a timeline
 about: Turn intervals into +1 and −1, then walk through them
+short: Turn each interval into two events, a start and an end. Sort them and walk through time while keeping a count. Take care over what happens when a start and an end share the same moment.
 level: Core to senior
 ---
 <p>Any problem with starts and ends gets easier when you stop thinking about intervals and think about <strong>events</strong>. Turn each interval into "+1 here" and "−1 there", sort them, and walk from left to right.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import heapq
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import heapq
 
 def busiest(intervals):                  # most overlapping at once
     events = sorted([(s, 1) for s, e in intervals] + [(e, -1) for s, e in intervals])
@@ -26,9 +27,9 @@ def skyline(buildings):                  # (left, right, height)
         if not out or out[-1][1] != top:
             out.append([x, top])
     return out</code></pre></div>
-<h4>The tie is the question</h4>
+<h2>The tie is the question</h2>
 <p>If one meeting ends at 10:00 and another starts at 10:00, do they overlap? For rooms, no: process ends first. For "were both people in the building at 10:00", yes: process starts first. Ask, then choose the sort order. Most wrong answers here are wrong ties.</p>
-<h4>The same idea in different clothes</h4>
+<h2>The same idea in different clothes</h2>
 <ul>
 <li><strong>Merge intervals:</strong> sort by start; extend the last one, or begin a new one.</li>
 <li><strong>Free time for everybody:</strong> merge all busy times. The gaps are the answer.</li>
@@ -36,8 +37,8 @@ def skyline(buildings):                  # (left, right, height)
 <li><strong>Fewest arrows, most meetings in one room:</strong> sort by <em>end</em> and be greedy. See <a href="#greedy-bits-math">the exchange argument</a>.</li>
 <li><strong>Two dimensions:</strong> sweep across x and keep the active y-ranges in a sorted structure or segment tree.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Bookings arrive one at a time and you must refuse any that would make three overlap. How?</summary><div>Keep a sorted map from time to change. Try the booking by adding +1 and −1, walk through adding up, and undo it if the total reaches 3. That's O(n) per booking, fine for thousands. For more, use a segment tree over time with "add to a range" and "maximum of a range", at O(log n) each.</div></details>
 <details><summary>You have a billion log lines with start and end times. Find the busiest minute.</summary><div>Don't sort them. Count changes per minute in an array: +1 at the start minute, −1 after the end. That's a difference array of 1,440 numbers for each day. Split the file across machines, add up the arrays, and take a running sum at the end.</div></details>
 </div>
-<aside class="note try"><p class="lab">Check yourself</p><p>Solve "minimum number of platforms for a train timetable" twice, with sorting and with a heap, and say which you'd choose when trains are announced live.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Solve "minimum number of platforms for a train timetable" twice: with sorting, and with a heap. Say which you'd choose when trains are announced live.</p></aside>

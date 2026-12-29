@@ -1,16 +1,17 @@
 title: Data modelling: from questions to tables
 about: Start from the queries, and let constraints do the work
+short: Start from the questions your app will ask, then design the tables. In a relational database, store each fact once and let constraints protect it. In a key-value store, copy data so that each question needs one lookup.
 level: Core to senior
 ---
 <p>A schema outlives the code around it. Most painful migrations trace back to a modelling decision made in the first week.</p>
-<h4>Relational: model the facts</h4>
+<h2>Relational: model the facts</h2>
 <ol>
 <li><strong>List the things and the events.</strong> Customers, products and sellers are things. Orders, payments and shipments are events. Events are append-mostly and carry timestamps.</li>
 <li><strong>Write each fact once.</strong> A customer's address lives in one place.</li>
 <li><strong>Except when history matters.</strong> An order must remember the price and address <em>at the time</em>, so copy them in. That isn't duplication; it's a different fact.</li>
 <li><strong>Let the database enforce the rules.</strong> NOT NULL, UNIQUE, CHECK and foreign keys hold however many services write to the table.</li>
 </ol>
-<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>CREATE TABLE orders (
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql"><code>CREATE TABLE orders (
   id           uuid PRIMARY KEY DEFAULT uuidv7(),          -- Postgres 18+
   customer_id  bigint NOT NULL REFERENCES customers,
   status       text   NOT NULL CHECK (status IN ('placed','paid','shipped','cancelled')),
@@ -25,7 +26,7 @@ CREATE TABLE order_items (
   PRIMARY KEY (order_id, product_id)
 );
 CREATE INDEX ON orders (customer_id, created_at DESC);     -- "my recent orders"</code></pre></div>
-<h4>Key-value and wide-column: model the queries</h4>
+<h2>Key-value and wide-column: model the queries</h2>
 <p>DynamoDB and Cassandra can't join, so you start from the list of queries and store data already shaped as each answer. The <strong>partition key</strong> decides which machine holds the data; the <strong>sort key</strong> orders items inside it.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Query</th><th scope="col">Partition key</th><th scope="col">Sort key</th></tr></thead><tbody>
 <tr><td>A customer's profile</td><td data-l="Partition key"><code>CUST#42</code></td><td data-l="Sort key"><code>PROFILE</code></td></tr>
@@ -34,15 +35,15 @@ CREATE INDEX ON orders (customer_id, created_at DESC);     -- "my recent orders"
 <tr><td>Orders by status for the warehouse</td><td data-l="Partition key"><code>STATUS#paid#shard3</code></td><td data-l="Sort key">created time, in a secondary index</td></tr>
 </tbody></table></div>
 <p>The last row adds a shard number because "paid" alone would send every write to one partition. Reads then query all the shards and merge.</p>
-<h4>Common shapes</h4>
+<h2>Common shapes</h2>
 <ul>
-<li><strong>Many-to-many:</strong> a join table, which often turns out to be a real thing with its own fields (a membership has a role and a start date).</li>
+<li><strong>Many-to-many:</strong> a join table. It often turns out to be a real thing with its own fields: a membership has a role and a start date.</li>
 <li><strong>Trees</strong> (categories, comments): a parent ID with a recursive query, or a stored path like <code>/1/7/42</code> when you mostly read whole branches.</li>
 <li><strong>Tenants:</strong> a <code>tenant_id</code> on every table, first in every index. Separate schemas or databases only when customers require it.</li>
 <li><strong>Soft delete:</strong> a <code>deleted_at</code> column complicates every query and unique constraint. Often an archive table is cleaner.</li>
 <li><strong>Audit:</strong> an append-only history table written in the same transaction.</li>
 </ul>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Should totals and counts be stored or calculated?</summary><div>Calculate until it hurts. When it does, store the number and decide who keeps it right: the same transaction for things like stock, or an event consumer for things like follower counts. Add a job that recomputes it and reports differences, because stored totals always drift eventually.</div></details>
 <details><summary>How would you model a price that changes over time?</summary><div>A price table with <code>valid_from</code> and <code>valid_to</code>, plus a rule that ranges for one product can't overlap (Postgres can enforce this with an exclusion constraint). Orders copy the price they used. You can then answer "what did it cost on 3 March?" and schedule next week's price today.</div></details>
 </div>

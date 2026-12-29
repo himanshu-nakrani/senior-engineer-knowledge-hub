@@ -11,7 +11,9 @@ What senior software and AI engineers are expected to know, in one place.
 - **338 interview questions** with model answers, also as flashcards that bring back what you missed
 - **160 practice problems** grouped by pattern, and **11 timed mock interviews**
 - **Three routes:** SDE 2, Senior Software Engineer and Senior AI Engineer. Pick one and the hub shows only what you need
-- Search with Ctrl+K, light and dark themes, and progress tracking. Your progress stays in your own browser
+- **Easy to read.** Every lesson opens with a short plain summary. The **Aa** button changes colours, contrast, text size, line spacing and letter shapes
+- **Works with a keyboard and a screen reader.** Skip links, visible focus, named controls, and support for high contrast and reduced motion
+- Search with Ctrl+K, and progress tracking. Your progress stays in your own browser
 
 The content was reviewed in December 2026. Prices, model limits and product names change quickly, so check those before you rely on them.
 
@@ -24,10 +26,13 @@ A lesson starts with a few settings, then a line with three dashes, then the tex
 ```html
 title: Git and code review
 about: Recover from mistakes, review well, and practise a review round
+short: Keep pull requests small and about one thing, and explain why you made the change.
 level: Core
 ---
 <p>The lesson.</p>
 ```
+
+`short` is the summary at the top of the page. Write two or three plain sentences: what it is, why it matters, and what to do by default. In the text, use `<h2>` for headings, keep sentences under about 25 words, and write a short form as `<abbr title="time to live">TTL</abbr>`.
 
 `level` decides which routes show it:
 
@@ -51,7 +56,7 @@ python3 build.py                        # writes _site/
 python3 -m http.server -d _site 8000    # then open http://localhost:8000
 ```
 
-You need Python 3.9 or newer and nothing else. The build stops if a link leads nowhere, two IDs clash, a lesson isn't listed in its part, or a Python sample has a syntax error.
+You need Python 3.9 or newer and nothing else. The build stops if a link leads nowhere, two IDs clash, a lesson isn't listed in its part or has no summary, a drawing has no description, or a Python sample has a syntax error.
 
 ## Change the demos, the search or the flashcards
 

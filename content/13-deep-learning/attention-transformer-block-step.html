@@ -1,9 +1,10 @@
 title: Attention and the transformer block
 about: Step by step, with shapes and code
+short: Attention lets each word look at the others and take what's relevant. A transformer repeats attention and a small network many times. The cost grows with the square of the text length, which is why long inputs are expensive.
 level: AI
 asked: Transformers came up in 7 of 59 AI interview reports
 ---
-<p>Each token asks a question (query), advertises what it contains (key), and carries information (value). Attention lets each token gather information from the tokens most relevant to it.</p><figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="Decoder-only transformer: tokens become embeddings, pass through N blocks of normalisation, attention, normalisation and MLP with residual additions, then produce the next token" role="img" viewBox="0 0 900 236">
+<p>Each token asks a question (query), advertises what it contains (key), and carries information (value). Attention lets each token gather information from the tokens most relevant to it.</p><figure><div aria-label="Diagram" class="fg" role="group"><svg aria-label="Decoder-only transformer: tokens become embeddings, pass through N blocks of normalisation, attention, normalisation and MLP with residual additions, then produce the next token" role="img" viewBox="0 0 900 236">
 <rect class="bx" height="48" rx="6" width="104" x="8" y="96"></rect><text text-anchor="middle" x="60" y="117">Tokens</text><text class="sm" text-anchor="middle" x="60" y="133">to embeddings</text>
 <rect class="fr" height="150" rx="6" width="528" x="140" y="26"></rect><text text-anchor="middle" x="404" y="50">Transformer block, repeated N times</text>
 <rect class="bx" height="48" rx="6" width="78" x="168" y="96"></rect><text text-anchor="middle" x="207" y="125">RMSNorm</text>
@@ -12,14 +13,14 @@ asked: Transformers came up in 7 of 59 AI interview reports
 <rect class="bx" height="48" rx="6" width="78" x="444" y="96"></rect><text text-anchor="middle" x="483" y="125">RMSNorm</text>
 <rect class="bxg" height="48" rx="6" width="70" x="544" y="96"></rect><text text-anchor="middle" x="579" y="117">MLP</text><text class="sm" text-anchor="middle" x="579" y="133">SwiGLU</text>
 <circle class="bxa" cx="641" cy="120" r="11"></circle><text text-anchor="middle" x="641" y="125">+</text>
-<rect class="bx" height="48" rx="6" width="92" x="694" y="96"></rect><text text-anchor="middle" x="740" y="117">Logits</text><text class="sm" text-anchor="middle" x="740" y="133">over the vocab</text>
+<rect class="bx" height="48" rx="6" width="92" x="694" y="96"></rect><text text-anchor="middle" x="740" y="117">Logits</text><text class="sm" text-anchor="middle" x="740" y="133">one per token</text>
 <rect class="bxs" height="48" rx="6" width="84" x="808" y="96"></rect><text text-anchor="middle" x="850" y="117">Sample</text><text class="sm" text-anchor="middle" x="850" y="133">next token</text>
 <path class="ln" d="M112 120 H165" marker-end="url(#ar)"></path><path class="ln" d="M246 120 H265" marker-end="url(#ar)"></path><path class="ln" d="M390 120 H402" marker-end="url(#ar)"></path><path class="ln" d="M426 120 H441" marker-end="url(#ar)"></path><path class="ln" d="M522 120 H541" marker-end="url(#ar)"></path><path class="ln" d="M614 120 H628" marker-end="url(#ar)"></path><path class="ln" d="M652 120 H691" marker-end="url(#ar)"></path><path class="ln" d="M786 120 H805" marker-end="url(#ar)"></path>
 <path class="ln" d="M154 120 V76 H415 V106" marker-end="url(#ar)"></path><text class="sm" text-anchor="middle" x="284" y="70">residual: add x back</text>
 <path class="ln" d="M433 120 V76 H641 V106" marker-end="url(#ar)"></path><text class="sm" text-anchor="middle" x="537" y="70">residual: add x back</text>
 <path class="ln" d="M850 144 V212 H60 V147" marker-end="url(#ar)"></path><text class="sm halo" text-anchor="middle" x="455" y="216">append the token and run again</text>
 </svg></div><figcaption>A modern decoder-only model. The chosen token is appended and the whole thing runs again for the next one.</figcaption></figure>
-<div class="code"><div><span>Shapes</span></div><pre data-lang="text" tabindex="0"><code>Attention(Q, K, V) = softmax( Q·Kᵀ / √d_k  +  mask ) · V
+<div class="code"><div><span>Shapes</span></div><pre data-lang="text"><code>Attention(Q, K, V) = softmax( Q·Kᵀ / √d_k  +  mask ) · V
 
 X:  (T, d_model)   T tokens
 Q = X·W_q, K = X·W_k, V = X·W_v        each (T, d_k)
@@ -34,7 +35,7 @@ out = weights · V                       (T, d_k)</code></pre></div>
 <li>Stack N blocks; a final linear layer maps to vocabulary logits; softmax gives the next-token distribution.</li>
 <li><strong>Cost:</strong> attention is O(T²) in sequence length, which is why long context is expensive.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import torch, torch.nn as nn, torch.nn.functional as F
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import torch, torch.nn as nn, torch.nn.functional as F
 
 class CausalSelfAttention(nn.Module):
     def __init__(self, d, heads):
@@ -71,10 +72,10 @@ class TinyGPT(nn.Module):
             logits.view(-1, logits.size(-1)), targets.view(-1))
         return logits, loss</code></pre></div>
 <p>Train it on a text file with targets = input shifted by one token, and sample by repeatedly appending the predicted token. Doing this once (Karpathy's "Let's build GPT" walks through it) makes everything later easier.</p>
-<h4 id="try-attention">Try it: what does each word look at?</h4>
+<h2 id="try-attention">Try it: what does each word look at?</h2>
 <p>Pick a word to see which words it takes information from. The vectors are made up by hand, so that you can follow the sums. A real model learns them.</p>
 <div class="demo" data-lab="attention" data-card="Pick a word and see which earlier words it draws on"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>Architecture variants</h4>
+<h2>Architecture variants</h2>
 <ul>
 <li><strong>Encoder-only</strong> (BERT): sees both directions; good for classification and embeddings.</li>
 <li><strong>Decoder-only</strong> (GPT, Llama, Qwen, Mistral): causal; generates text. The dominant design today.</li>
@@ -82,7 +83,7 @@ class TinyGPT(nn.Module):
 <li><strong>Mixture of experts:</strong> many MLP "experts" per layer, a router picks a few for each token: 2 of 8 in Mixtral, 8 of 256 in DeepSeek-V3. Huge total parameters, but only a fraction active per token, so cheaper per token than a dense model of the same size.</li>
 <li><strong>Cheaper attention:</strong> multi-query and grouped-query attention share keys and values between heads, which shrinks the <abbr title="key-value">KV</abbr> cache. Sliding-window attention limits how far back a layer looks. FlashAttention gives the exact same result with far fewer memory reads.</li>
 </ul>
-<h4>Where 8 billion parameters go</h4>
+<h2>Where 8 billion parameters go</h2>
 <p>A typical 8B model has width 4,096, 32 layers, 32 query heads, 8 key/value heads, an MLP width of 14,336 and a vocabulary of 128,256.</p>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Part</th><th scope="col">Calculation</th><th scope="col">Parameters</th></tr></thead><tbody>
 <tr><td>Attention, one layer</td><td data-l="Calculation">4096×4096 (query) + 2 × 4096×1024 (key, value) + 4096×4096 (output)</td><td data-l="Parameters">42 million</td></tr>
@@ -91,7 +92,7 @@ class TinyGPT(nn.Module):
 <tr><td>Input and output embeddings</td><td data-l="Calculation">2 × 128,256 × 4096</td><td data-l="Parameters">1.05 billion</td></tr>
 <tr><td>Total</td><td data-l="Calculation"></td><td data-l="Parameters">8.0 billion</td></tr>
 </tbody></table></div>
-<p>Four-fifths of each layer is the MLP, which surprises people who think of transformers as attention. Notice too how sharing key/value heads (8 instead of 32) shrinks two of the four attention matrices to a quarter.</p><h4>Interview questions</h4><div class="qa">
+<p>Four-fifths of each layer is the MLP, which surprises people who think of transformers as attention. Notice too how sharing key/value heads (8 instead of 32) shrinks two of the four attention matrices to a quarter.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Why do LLMs get slower and more expensive with longer prompts?</summary><div>Prefill must process every prompt token through every layer, and attention cost grows with the square of length. During generation, each new token attends to the whole KV cache, whose memory grows linearly with length and limits batch size.</div></details>
 <details><summary>What would happen without the causal mask?</summary><div>During training each position could see the token it's meant to predict, so the loss would drop to nearly zero and the model would learn only to copy. At generation time there's nothing to copy, and it would produce nonsense.</div></details>
 <details><summary>Why several heads instead of one big one?</summary><div>Softmax makes each head concentrate on a few places. One head can follow "what does this pronoun refer to" or "what was the previous word", but not both for the same token. Several smaller heads can look in several places at once, for about the same cost as one full-width head.</div></details>

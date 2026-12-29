@@ -1,5 +1,6 @@
 title: Design patterns worth knowing
 about: The ones that still earn their place, and when to skip them
+short: A design pattern is a named answer to a common problem, so the name saves explaining. Learn what each one is for, and how to tell similar ones apart. Use one only when you have the problem it solves.
 level: Core
 ---
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Pattern</th><th scope="col">Problem it solves</th><th scope="col">Real example</th></tr></thead><tbody>
@@ -17,7 +18,7 @@ level: Core
 <tr><td>Chain of responsibility</td><td data-l="Problem it solves">Pass a request along handlers</td><td data-l="Real example">Middleware, validation pipelines, guardrails</td></tr>
 <tr><td>Template method</td><td data-l="Problem it solves">Fixed steps with customisable parts</td><td data-l="Real example">Data import: read, validate, transform, save</td></tr>
 </tbody></table></div>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># State pattern: order lifecycle
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># State pattern: order lifecycle
 class OrderState:
     def pay(self, o): raise ValueError("cannot pay now")
     def ship(self, o): raise ValueError("cannot ship now")
@@ -34,13 +35,13 @@ class Order:
     def __init__(self): self.state = Created()
     def pay(self): self.state.pay(self)
     def ship(self): self.state.ship(self)</code></pre></div>
-<h4>Patterns people mix up</h4>
+<h2>Patterns people mix up</h2>
 <div class="tw"><table><thead><tr><th scope="col">Pair</th><th scope="col">How to tell them apart</th></tr></thead><tbody>
 <tr><td>Strategy or State</td><td>With Strategy the caller picks the behaviour. With State the object switches itself as it moves through its life</td></tr>
 <tr><td>Decorator or Proxy</td><td>A decorator adds behaviour and can be stacked. A proxy controls access to the same behaviour</td></tr>
 <tr><td>Adapter or Facade</td><td>An adapter makes one interface match another. A facade hides many behind something simpler</td></tr>
 <tr><td>Factory or Builder</td><td>A factory decides which class to create. A builder decides how to assemble one complicated object</td></tr>
 </tbody></table></div>
-<p>In languages with first-class functions, several patterns shrink to almost nothing. A strategy is a function you pass in. A command is a closure in a queue. Say so in an interview; it shows you know the problem and not just the diagram.</p><h4>Interview question</h4><div class="qa">
+<p>In languages with first-class functions, several patterns shrink to almost nothing. A strategy is a function you pass in. A command is a closure in a queue. Say so in an interview; it shows you know the problem and not just the diagram.</p><h2>Interview question</h2><div class="qa">
 <details><summary>How would you add caching, retries and metrics to a client without touching it?</summary><div>Wrap it. Each concern is a decorator with the same interface: <code>Metrics(Cache(Retry(HttpClient())))</code>. Order matters: with the cache outside the retries, hits skip the retry logic entirely, and metrics on the outside measure what the caller really experiences.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Find three of these patterns in a codebase you work on. For each, say what would get worse without it.</p></aside>

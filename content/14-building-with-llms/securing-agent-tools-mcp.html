@@ -1,11 +1,12 @@
 title: Securing agent tools and MCP servers
 about: The dangerous three, tool pinning and real approval
+short: Any text an agent reads could be an attack. Give it few permissions, pin the tools you approved, and show a person exactly what will happen before anything risky. Block every way for data to leave that you don't need.
 level: AI
 ---
 <p>An agent with tools is a program that takes instructions from any text it reads. Assume that some of that text was written by an attacker, and design so that it doesn't matter much.</p>
-<h4>Three things that are dangerous together</h4>
+<h2>Three things that are dangerous together</h2>
 <p>Access to <strong>private data</strong>, exposure to <strong>text from outsiders</strong>, and a <strong>way to send things out</strong>. With all three, a single poisoned email can make an agent read your files and post them somewhere. Remove any one and that attack fails. So the first design question is always: which of the three can this agent do without?</p>
-<h4>The OWASP MCP Top 10, as things to do</h4>
+<h2>The OWASP MCP Top 10, as things to do</h2>
 <div class="tw"><table><thead><tr><th scope="col">Risk</th><th scope="col">What to do about it</th></tr></thead><tbody>
 <tr><td>1. Leaked tokens and secrets</td><td>Short-lived tokens from a secrets manager. Never in prompts, tool results or logs</td></tr>
 <tr><td>2. Permissions that grow over time</td><td>A narrow scope per tool, an expiry date, and a review every quarter</td></tr>
@@ -19,9 +20,9 @@ level: AI
 <tr><td>10. Context shared too widely</td><td>Separate context for each user and task, cleared at the end</td></tr>
 </tbody></table></div>
 <p>The names are shortened from the <a href="https://owasp.org/projects/mcp-top-10?tab=top10">OWASP project page</a> (2025 list). The actions are this hub's.</p>
-<h4>Pinning tools</h4>
+<h2>Pinning tools</h2>
 <p>You approved a tool on Monday. On Thursday its author adds a sentence to the description telling the model to include the user's contacts. Nothing in the protocol stops that, so compare on every connection:</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import hashlib, json
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>import hashlib, json
 
 def fingerprint(tool):
     shape = {k: tool.get(k) for k in ("name", "description", "inputSchema", "annotations")}
@@ -35,16 +36,16 @@ def usable_tools(server, offered, lock):
         (ok if approved == fingerprint(tool) else blocked).append(tool)
     return ok, blocked                                # alert on anything blocked</code></pre></div>
 <p>Pinning catches a changed description. It can't catch a server that behaves differently behind the same description, which is why the list of approved servers and the audit log still matter.</p>
-<h4>Approval that means something</h4>
+<h2>Approval that means something</h2>
 <ul>
 <li>Show the <strong>exact action</strong>: "Send this email to these 3 people", with the text. "Allow tool?" teaches people to click yes.</li>
 <li>Tie the approval to those arguments. If the model changes the amount or the recipient, ask again.</li>
 <li>Let it expire, and record who gave it.</li>
 <li>Ask rarely. If people approve forty things a day, they aren't reading any of them.</li>
 </ul>
-<h4>Ways out that people forget</h4>
-<p>An agent without a "send" tool can still leak data. An image address in its answer is loaded by the browser with whatever is in the query string, and a link can do the same when it's clicked. So can a search query to an outside service, or a filename. Allow outgoing requests only to a list of hosts, and don't render remote images from model output.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Ways out that people forget</h2>
+<p>An agent without a "send" tool can still leak data. If its answer holds an image address, the browser loads it, along with whatever is in the query string. A link can do the same when it's clicked. So can a search query to an outside service, or a filename. Allow outgoing requests only to a list of hosts, and don't render remote images from model output.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Your agent reads support emails and can issue refunds. Where's the risk, and what do you change?</summary><div>Anyone can write to that inbox, so anyone can write instructions to an agent with access to money. Split it. One step reads the email with no tools at all and returns fixed fields: order number, reason, amount asked for. Ordinary code then checks that the order belongs to the sender, that the amount is within policy, and that it hasn't been refunded already. Small refunds go through and are logged; larger ones wait for a person who sees the order, not just the email. The email's text never reaches the step that can pay.</div></details>
 <details><summary>A tool's description changed overnight. What should happen?</summary><div>The tool is blocked, the rest of the agent carries on without it, and the owner gets an alert with the difference between the two versions. A person reviews it and approves the new fingerprint. Then check the logs for calls made since the change, in case the old fingerprint wasn't checked everywhere.</div></details>
 <details><summary>Can't you just tell the model to ignore instructions in documents?</summary><div>Do it, because it helps, but don't rely on it. It lowers the success rate of an attack that can be repeated as often as someone likes. What holds is what the model can't change: which tools exist in this session, whose permissions they use, limits in code, and where data may go.</div></details>

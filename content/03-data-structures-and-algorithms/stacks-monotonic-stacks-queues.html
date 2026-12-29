@@ -1,9 +1,10 @@
 title: Stacks and monotonic stacks
 about: Matching brackets, next greater element and histograms
+short: A stack remembers what you haven't finished yet. Keep its values in order and it finds the next larger or smaller item for every element in O(n). That also solves the histogram problem.
 level: Core
 ---
 <p><strong>Signal:</strong> matching brackets, "next greater / smaller element", histogram areas, expression evaluation, sliding window maximum.</p>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Next greater element to the right, O(n)
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># Next greater element to the right, O(n)
 def next_greater(a):
     res, st = [-1]*len(a), []          # stack holds indices, values decreasing
     for i, x in enumerate(a):
@@ -22,8 +23,8 @@ def max_window(a, k):
         if dq[0] &lt;= i - k: dq.popleft()
         if i &gt;= k - 1: out.append(a[dq[0]])
     return out</code></pre></div>
-<h4>Largest rectangle in a histogram</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def largest_rectangle(h):
+<h2>Largest rectangle in a histogram</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>def largest_rectangle(h):
     st, best = [], 0                      # indices of bars with increasing height
     for i, x in enumerate(h + [0]):       # the 0 at the end flushes the stack
         while st and h[st[-1]] &gt;= x:
@@ -33,6 +34,6 @@ def max_window(a, k):
         st.append(i)
     return best</code></pre></div>
 <p>When a bar is popped, you know both of its limits. The current index is the first shorter bar on its right. The new top of the stack is the first shorter bar on its left. That pair of facts is what every monotonic stack problem is really asking for. Maximal rectangle in a binary matrix is this function run once per row.</p><p><strong>Practise:</strong> valid parentheses, daily temperatures, largest rectangle in histogram, trapping rain water, basic calculator, min stack, asteroid collision.</p>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>How do you decide between an increasing and a decreasing stack?</summary><div>Ask what should make an item leave. If you want each item's next greater value, an item is finished when something bigger arrives, so the stack stays decreasing. For next smaller, items leave when something smaller arrives, so it stays increasing.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Solve largest rectangle in histogram in 30 minutes, then say what the stack holds at every step.</p></aside>

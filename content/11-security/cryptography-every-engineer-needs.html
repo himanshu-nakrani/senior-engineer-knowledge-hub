@@ -1,5 +1,6 @@
 title: Cryptography every engineer needs
 about: Hashing, encryption, signatures, and what never to build
+short: Don't invent cryptography; use a well-known library with its defaults. Hash passwords with a slow function such as Argon2id. Encrypt with AES-GCM, sign what must not be changed, and plan how you'll replace the keys.
 level: Core to senior
 ---
 <p>You should almost never write cryptographic code. You do need to pick the right tool and recognise when someone has picked the wrong one.</p>
@@ -12,18 +13,20 @@ level: Core to senior
 <tr><td>Agree on a key with a stranger</td><td data-l="Use">X25519, normally through <abbr title="Transport Layer Security">TLS</abbr></td><td data-l="Not">Sending the key</td></tr>
 <tr><td>Make a token nobody can guess</td><td data-l="Use"><code>secrets.token_urlsafe(32)</code></td><td data-l="Not"><code>random.random()</code> or a timestamp</td></tr>
 </tbody></table></div>
-<h4>Symmetric and asymmetric, together</h4>
-<p>Symmetric encryption uses one key and is fast. Asymmetric uses a pair of keys and is slow, but solves the problem of sharing. Real systems combine them: use the slow kind to agree on a fresh key, then the fast kind for the data. TLS does this on every connection. <strong>Envelope encryption</strong> does it for storage: each file has its own data key, and only that small key is encrypted by a master key held in a key management service. Changing the master key then means re-encrypting small keys, not petabytes of files.</p>
-<h4>Mistakes that break good algorithms</h4>
+<h2>Symmetric and asymmetric, together</h2>
+<p>Symmetric encryption uses one key and is fast. Asymmetric uses a pair of keys and is slow, but solves the problem of sharing. Real systems combine them: use the slow kind to agree on a fresh key, then the fast kind for the data. TLS does this on every connection.</p>
+<p><strong>Envelope encryption</strong> does it for storage. Each file has its own data key. A master key, held in a key management service, encrypts only that small key. Changing the master key then means re-encrypting small keys, not petabytes of files.</p>
+<h2>Mistakes that break good algorithms</h2>
 <ul>
 <li><strong>Reusing a nonce with GCM.</strong> Encrypting two messages with the same key and nonce reveals how they relate and lets an attacker forge others. Let the library create it.</li>
 <li><strong>Comparing secrets with <code>==</code>.</strong> It stops at the first difference, so timing leaks how much matched. Use a constant-time comparison.</li>
 <li><strong>Encrypting without authenticating.</strong> Attackers can flip bits they can't read. Use a mode that detects tampering.</li>
 <li><strong>Keeping the key beside the data.</strong> A database dump that includes both protects nothing.</li>
 </ul>
-<h4>What quantum computers change</h4>
-<p>A large enough quantum computer would break RSA and elliptic curves, but not AES-256 or SHA-256 in any practical way. None exists yet. The worry is traffic recorded today and decrypted later. NIST published its first replacement standards in August 2024 (ML-KEM for key exchange, ML-DSA and SLH-DSA for signatures), and major browsers and <abbr title="content delivery network: copies of your files near users">CDN</abbr>s already use a hybrid of X25519 and ML-KEM. Your job is mostly to keep TLS libraries current and to know where your systems hard-code an algorithm.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>What quantum computers change</h2>
+<p>A large enough quantum computer would break RSA and elliptic curves, but not AES-256 or SHA-256 in any practical way. None exists yet. The worry is traffic recorded today and decrypted later. </p>
+<p>NIST published its first replacement standards in August 2024: ML-KEM for key exchange, and ML-DSA and SLH-DSA for signatures. Major browsers and <abbr title="content delivery network: copies of your files near users">CDN</abbr>s already use a hybrid of X25519 and ML-KEM. Your job is mostly to keep TLS libraries current and to know where your systems hard-code an algorithm.</p>
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Why is hashing a password with SHA-256 and a salt still weak?</summary><div>Because SHA-256 is built to be fast. A salt stops precomputed tables and hides reuse, but one modern GPU can try billions of guesses a second against each hash. Argon2 and bcrypt are deliberately slow, and Argon2 also needs a lot of memory, which takes away most of the GPU's advantage. Aim for roughly a tenth of a second or more per check on your servers.</div></details>
 <details><summary>Encoding, encryption and hashing: what's the difference?</summary><div>Encoding (Base64) changes the format and anyone can reverse it. Encryption can be reversed only with a key. Hashing can't be reversed at all. A <abbr title="JSON Web Token">JWT</abbr>'s contents are only encoded, so never put secrets in one.</div></details>
 </div>

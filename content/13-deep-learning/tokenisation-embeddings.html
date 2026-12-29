@@ -1,5 +1,6 @@
 title: Tokenisation and embeddings
 about: How text becomes numbers, and the odd bugs that follow
+short: Models read tokens, which are pieces of words, and turn each one into a list of numbers. That explains why they miscount letters, stumble on long numbers, and cost more in some languages.
 level: AI
 ---
 <ul>
@@ -8,8 +9,8 @@ level: AI
 <li>Tokenisation explains odd failures: counting letters in a word, arithmetic on long numbers, trailing spaces changing outputs.</li>
 <li>Each token ID maps to a learned <strong>embedding</strong> vector. The model also needs <strong>position</strong> information, since attention by itself ignores order. Modern models use <strong>RoPE</strong> (rotary position embeddings), which rotates query and key vectors by an angle depending on position, so attention scores depend on relative distance. RoPE scaling tricks help extend context length.</li>
 </ul>
-<h4>Byte-pair encoding in 15 lines</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import Counter
+<h2>Byte-pair encoding in 15 lines</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from collections import Counter
 
 def train_bpe(text, merges):
     ids = list(text.encode("utf-8"))                 # start from 256 possible bytes
@@ -27,6 +28,6 @@ def train_bpe(text, merges):
                 out.append(ids[i]); i += 1
         ids = out
     return rules, ids</code></pre></div>
-<p>Merges learned from mostly English text describe English well. A language that was rare in that text is left in small pieces, so the same message costs more tokens, more money and more of the context window. Newer tokenisers trained on more languages narrow the gap but don't close it. Measure it if your users write in Hindi, Tamil or Bengali.</p><h4>Interview question</h4><div class="qa">
+<p>Merges learned from mostly English text describe English well. A language that was rare in that text is left in small pieces. The same message then costs more tokens, more money and more of the context window. Newer tokenisers trained on more languages narrow the gap but don't close it. Measure it if your users write in Hindi, Tamil or Bengali.</p><h2>Interview question</h2><div class="qa">
 <details><summary>Can you use one model's tokeniser with another model?</summary><div>No. Token IDs are just row numbers in that model's embedding table, so a different tokeniser points at the wrong rows. For the same reason, token counts from one provider's tool are only an estimate for another's. Special tokens, such as end of turn, differ too, which is a common cause of a self-hosted model that won't stop.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Run the same paragraph in English and in another language you speak through a tokeniser, and compare tokens per word.</p></aside>

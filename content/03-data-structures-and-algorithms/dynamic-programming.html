@@ -1,11 +1,12 @@
 title: Dynamic programming
 about: A four-step way to find the state and the transition
+short: Solve small versions of the problem once, save the answers, and build up. The hard part is the state: the least you need to know to carry on. Write that in one sentence before any code.
 level: Core to senior
 ---
 <p><strong>Signal:</strong> "number of ways", "minimum / maximum cost", "is it possible", where the answer builds from answers to smaller versions of the same problem (overlapping subproblems).</p>
-<h4>The four-step method</h4>
+<h2>The four-step method</h2>
 <ol><li><strong>State:</strong> what does <code>dp[i]</code> (or <code>dp[i][j]</code>) mean, in one sentence?</li><li><strong>Transition:</strong> how does it come from smaller states?</li><li><strong>Base cases.</strong></li><li><strong>Order:</strong> fill so dependencies are ready; then reduce memory if only the last row is needed.</li></ol>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># 1D: House robber. dp[i] = best using houses up to i
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code># 1D: House robber. dp[i] = best using houses up to i
 def rob(a):
     prev, cur = 0, 0
     for x in a: prev, cur = cur, max(cur, prev + x)
@@ -45,8 +46,8 @@ def coin_change_table(coins, amt):
 <tr><td>Tree <abbr title="dynamic programming">DP</abbr></td><td>House robber III, max path sum</td></tr>
 <tr><td>Bitmask</td><td>Travelling salesman for n ≤ 16, assign tasks to workers</td></tr>
 </tbody></table></div>
-<h4>Two classics to know cold</h4>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from bisect import bisect_left
+<h2>Two classics to know cold</h2>
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from bisect import bisect_left
 
 def lis(a):                              # longest increasing subsequence, O(n log n)
     tails = []                           # tails[k] = smallest tail of a run of length k+1
@@ -66,8 +67,9 @@ def edit_distance(a, b):                 # one row at a time, O(len(b)) memory
                            prev[j - 1] + (ca != cb))) # match or replace
         prev = cur
     return prev[-1]</code></pre></div>
-<h4>Choosing the state</h4>
-<p>Ask: "If I stopped here and handed the rest to someone else, what's the least I'd have to tell them?" That list is the state. For stock trading with a cooldown it's the day and which of three modes you're in: holding, just sold, or free to buy. For the travelling salesman it's the set of visited cities and the current one. If the answer includes the whole history, look for a summary of it.</p><h4>Interview questions</h4><div class="qa">
+<h2>Choosing the state</h2>
+<p>Ask: "If I stopped here and handed the rest to someone else, what's the least I'd have to tell them?" That list is the state.</p>
+<p>For stock trading with a cooldown it's the day and which of three modes you're in: holding, just sold, or free to buy. For the travelling salesman it's the set of visited cities and the current one. If the answer includes the whole history, look for a summary of it.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>What's the complexity of a DP, in general?</summary><div>Number of distinct states × work per state. Edit distance has n × m states with constant work. Coin change has <em>amount</em> states with one step per coin. This also tells you whether an approach fits the limits before you write any code.</div></details>
 <details><summary>Coin change: why doesn't greedy work?</summary><div>With coins 1, 3 and 4 and amount 6, taking the largest first gives 4 + 1 + 1, three coins, but 3 + 3 uses two. Greedy happens to work for most real currencies, which is why it feels right.</div></details>
 </div><aside class="note pit"><p class="lab">Common mistake</p><p>Jumping to tables. Write the recursion with memoisation first, prove it works, then convert to bottom-up if asked.</p></aside>

@@ -1,5 +1,6 @@
 title: Authentication and authorisation
 about: Sessions, JWT, OAuth, and who may do what
+short: Authentication asks who you are. Authorisation asks what you may do. Use a well-tested login library, keep tokens short-lived, and check permission on the server for every single record you return.
 level: Core
 ---
 <ul>
@@ -10,7 +11,7 @@ level: Core
 <li><strong>OAuth 2.0:</strong> lets an app act on a user's behalf at another service without the password. Use the authorisation code flow with <abbr title="Proof Key for Code Exchange">PKCE</abbr> for web and mobile apps. <strong>OpenID Connect</strong> adds identity (an ID token) on top, which is how "Sign in with Google" works.</li>
 <li><strong>Service-to-service:</strong> mutual <abbr title="Transport Layer Security">TLS</abbr>, or signed short-lived tokens from a central identity service.</li>
 <li><strong>Authorisation models:</strong> RBAC (roles), ABAC (attributes and policies), ReBAC (relationships, like Google Docs sharing).</li>
-</ul><figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="OAuth authorisation code flow with PKCE" role="img" viewBox="0 0 760 292">
+</ul><figure><div aria-label="Diagram" class="fg" role="group"><svg aria-label="OAuth authorisation code flow with PKCE" role="img" viewBox="0 0 760 292">
 <rect class="bx" height="40" rx="6" width="130" x="20" y="10"></rect><text text-anchor="middle" x="85" y="35">User's browser</text>
 <rect class="bxa" height="40" rx="6" width="130" x="315" y="10"></rect><text text-anchor="middle" x="380" y="35">Your app</text>
 <rect class="bxg" height="40" rx="6" width="130" x="610" y="10"></rect><text text-anchor="middle" x="675" y="35">Auth server</text>
@@ -21,7 +22,7 @@ level: Core
 <path class="ln" d="M380 220 H671" marker-end="url(#ar)"></path><text class="sm" text-anchor="middle" x="528" y="212">4. The code plus the code_verifier</text>
 <path class="ln" d="M675 264 H384" marker-end="url(#ar)"></path><text class="sm" text-anchor="middle" x="528" y="256">5. Access and refresh tokens</text>
 </svg></div><figcaption>Authorisation code flow with PKCE. The verifier proves that whoever started the login is the one finishing it, so a stolen code is useless.</figcaption></figure>
-<h4>Sessions or tokens</h4>
+<h2>Sessions or tokens</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Question</th><th scope="col">Server-side session</th><th scope="col">JWT access token</th></tr></thead><tbody>
 <tr><td>Log someone out now</td><td data-l="Server-side session">Delete the row</td><td data-l="JWT access token">Wait for expiry, or keep a deny list</td></tr>
 <tr><td>Check on each request</td><td data-l="Server-side session">One fast lookup</td><td data-l="JWT access token">Verify a signature locally</td></tr>
@@ -31,8 +32,8 @@ level: Core
 <p><strong>Refresh token rotation:</strong> each refresh returns a new refresh token and cancels the old one. If an old one is ever used again, someone has a stolen copy, so cancel the whole family and make the user sign in.</p>
 <p><strong>Checking a JWT properly:</strong> fix the algorithm on the server (never trust the token's own <code>alg</code>), verify the signature, then check <code>exp</code>, <code>iss</code> and <code>aud</code>. Skipping <code>aud</code> lets a token issued for one service work on another.</p>
 <p><strong>Passkeys (WebAuthn):</strong> the device keeps a private key and signs a challenge from the site. The signature is tied to the site's domain, so a phishing page gets nothing useful, and the server stores only a public key. This is why passkeys are replacing passwords and SMS codes.</p>
-<h4>Where permission checks go wrong</h4>
-<p>Most real holes aren't in login. They're a missing check on one endpoint. Put the check where the data is loaded (<code>WHERE id = ? AND tenant_id = ?</code>), so forgetting it returns nothing instead of someone else's record. Postgres row-level security can enforce the same rule underneath every query.</p><h4>Interview questions</h4><div class="qa">
+<h2>Where permission checks go wrong</h2>
+<p>Most real holes aren't in login. They're a missing check on one endpoint. Put the check where the data is loaded (<code>WHERE id = ? AND tenant_id = ?</code>), so forgetting it returns nothing instead of someone else's record. Postgres row-level security can enforce the same rule underneath every query.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>Design permissions for a document app where files can be shared with people, teams and links.</summary><div>Store relationships: "user U is an editor of folder F", "document D is in folder F", "team T's members are viewers of D". A check walks those links to see whether the user reaches the document with enough rights. That's relationship-based access control, as in Google's Zanzibar and open-source versions such as OpenFGA and SpiceDB. Cache hot checks, and take care that a removed permission isn't still served from cache.</div></details>
 <details><summary>What does PKCE protect against?</summary><div>An attacker who intercepts the authorisation code, for example through a malicious app registered for the same redirect. The client sends a hash of a random secret at the start and the secret itself when exchanging the code. A stolen code alone is useless.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Explain what happens, step by step, when someone presses "Sign in with Google", and where a stolen authorisation code would fail.</p></aside>

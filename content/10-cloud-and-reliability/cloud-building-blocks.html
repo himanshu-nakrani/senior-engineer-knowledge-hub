@@ -1,5 +1,6 @@
 title: Cloud building blocks
 about: The services that matter on AWS, with GCP and Azure names
+short: Every large cloud sells the same few pieces under different names: computers, storage, databases, queues and networks. Learn one provider well and the others follow. Prefer managed services until cost or limits push you out.
 level: Core
 ---
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Need</th><th scope="col">AWS</th><th scope="col">GCP</th><th scope="col">Azure</th></tr></thead><tbody>
@@ -21,14 +22,15 @@ level: Core
 <li><strong>Cost:</strong> the usual big items are compute left running, data transfer out (and cross-AZ traffic), NAT gateway charges, oversized databases, and GPU instances. Use autoscaling, reserved or committed-use discounts for steady load, spot instances for interruptible work, and tags to see who spends what.</li>
 <li><strong>GPUs for AI:</strong> know the common types and their memory. An NVIDIA L4 or A10G has 24 GB, an H100 has 80 GB and an H200 has 141 GB. Ask for quota early, because new accounts often have none. Idle GPUs are the fastest way to burn money.</li>
 </ul>
-<h4>How a request reaches a private service</h4>
-<p>DNS → <abbr title="content delivery network: copies of your files near users">CDN</abbr> and web firewall → load balancer in a public subnet → app in a private subnet → database in an isolated subnet. Security groups refer to each other instead of to IP ranges: "the database accepts port 5432 only from the app's group". Nothing except the load balancer has a public address, and administrators use an audited session tool rather than an open SSH port.</p>
-<h4>Serverless functions, containers or machines?</h4>
+<h2>How a request reaches a private service</h2>
+<p>DNS → <abbr title="content delivery network: copies of your files near users">CDN</abbr> and web firewall → load balancer in a public subnet → app in a private subnet → database in an isolated subnet. Security groups refer to each other instead of to IP ranges: "the database accepts port 5432 only from the app's group".</p>
+<p>Nothing except the load balancer has a public address, and administrators use an audited session tool rather than an open SSH port.</p>
+<h2>Serverless functions, containers or machines?</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Good for</th><th scope="col">Watch out for</th></tr></thead><tbody>
 <tr><td>Functions</td><td data-l="Good for">Spiky or rare work, glue between services</td><td data-l="Watch out for">Cold starts, time limits, opening too many database connections</td></tr>
 <tr><td>Managed containers</td><td data-l="Good for">Most web services</td><td data-l="Watch out for">Less control over the network and hardware</td></tr>
 <tr><td>Kubernetes</td><td data-l="Good for">Many services and a platform team</td><td data-l="Watch out for">The upkeep: upgrades, networking, security</td></tr>
 <tr><td>Virtual machines</td><td data-l="Good for">Databases, special hardware, old software</td><td data-l="Watch out for">Patching is your job</td></tr>
-</tbody></table></div><h4>Interview question</h4><div class="qa">
+</tbody></table></div><h2>Interview question</h2><div class="qa">
 <details><summary>The cloud bill doubled. Where do you look?</summary><div>Group cost by service, then by tag and by day, and find the date it changed. The usual surprises: traffic between zones or out to the internet, NAT gateway processing charges, debug logging left on, forgotten volumes and snapshots, a GPU nobody switched off. Fix the cause, then add budget alerts and required owner tags so the next one is noticed in days.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Draw the network for a three-tier app: subnets, security groups, and the path of one request. Mark what is reachable from the internet.</p></aside>

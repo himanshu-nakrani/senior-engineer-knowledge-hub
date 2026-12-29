@@ -20,23 +20,41 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500&amp;family=Fira+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&amp;display=swap">
-<script>try{const t=JSON.parse(localStorage.getItem("sefg-theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
+<script>
+/* reading settings, set before the first paint so that nothing jumps */
+for (const name of ['theme', 'size', 'space', 'font', 'contrast'])
+  try {
+    const value = JSON.parse(localStorage.getItem('sefg-' + name));
+    if (/^[a-z]+$/.test(value) && value !== 'auto') document.documentElement.dataset[name] = value;
+  } catch {}
+</script>
 <style>
 {{css}}</style>
+<noscript><style>#home, #top button, .shell nav { display: none } .shell, .part, .part > * { display: block !important }</style></noscript>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs></svg>
 
+<a class="skip" href="#main">Skip to the content</a>
+<a class="skip" href="#nav">Skip to the list of lessons</a>
 <header id="top"><div class="wrap">
 <a class="brand" href="#home" aria-label="Senior Engineer Knowledge Hub, home"><svg viewBox="0 0 34 34" aria-hidden="true"><path class="r-s" d="M2 9H32" stroke-width="6"/><path class="r-n" d="M2 17H32" stroke-width="6"/><path class="r-a" d="M2 25H32" stroke-width="6"/><circle cx="17" cy="17" r="10.5" fill="var(--go)" stroke="var(--ink)" stroke-width="4"/></svg><span>Senior Engineer<br>Knowledge Hub</span></a>
 <button type="button" id="find" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8 17.5 17.5"/></svg><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
-<div class="seg" role="group" aria-label="Route"><button type="button" data-r="s">SDE 2</button><button type="button" data-r="n">Senior</button><button type="button" data-r="a">Senior AI</button></div>
-<a id="prog" href="#home"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="count" role="status">0 of {{lesson_count}} done</span></a>
-<button type="button" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
+<div class="seg" role="group" aria-label="Your route"><button type="button" data-r="s">SDE 2</button><button type="button" data-r="n">Senior</button><button type="button" data-r="a">Senior AI</button></div>
+<a id="prog" href="#home"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="count">0 of {{lesson_count}} done</span></a>
+<button type="button" id="aa" popovertarget="read"><svg viewBox="0 0 30 22" aria-hidden="true"><path d="M1.5 19 8.5 2.5 15.5 19M4 13.5h9"/><path d="M27.5 9.5V19M27.5 14.2a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 0 1 8.8 0z"/></svg><span class="sr">Reading settings</span></button>
 <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Contents</button>
 <i id="bar" aria-hidden="true"></i>
 </div></header>
+<p id="said" class="sr" role="status"></p>
 
+<div id="read" popover role="dialog" aria-labelledby="read-title">
+<h2 id="read-title">Reading settings</h2>
+{{settings}}
+<p><button type="button" id="read-reset">Back to standard</button><span>Saved in this browser.</span></p>
+</div>
+
+<main id="main">
 <div id="home">
 <div class="field"><div class="wrap hero">
 <div>
@@ -85,19 +103,20 @@
 </div>
 </div>
 
-<header id="sign"><div class="wrap"></div></header>
+<div id="sign"><div class="wrap"></div></div>
 <div class="wrap shell">
-<nav id="nav" aria-label="Contents">
-<div class="seg" role="group" aria-label="Route"><button type="button" data-r="s">SDE 2</button><button type="button" data-r="n">Senior</button><button type="button" data-r="a">Senior AI</button></div>
+<nav id="toc" aria-label="On this page"></nav>
+<div id="lessons">
+{{lessons}}
+</div>
+<nav id="nav" aria-label="All lessons">
+<div class="seg" role="group" aria-label="Your route"><button type="button" data-r="s">SDE 2</button><button type="button" data-r="n">Senior</button><button type="button" data-r="a">Senior AI</button></div>
 <ol>
 {{contents}}
 </ol>
 </nav>
-<main id="main">
-{{lessons}}
-</main>
-<aside id="toc" aria-label="On this page"></aside>
 </div>
+</main>
 
 <footer><div class="wrap"><p>Senior Engineer Knowledge Hub. Content reviewed December 2026.</p><p>Prices, model limits and product names change quickly, so check anything time-sensitive before you rely on it.</p></div></footer>
 <script>

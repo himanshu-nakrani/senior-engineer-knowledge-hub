@@ -1,5 +1,6 @@
 title: The ML system design method
 about: Eight steps, and why the model comes sixth
+short: Start with the decision the model supports, not the model. Agree the goal, the labels, the data and the metric first. Give a simple baseline before anything clever, and say how you'd notice it getting worse.
 level: AI
 asked: ML or GenAI system design came up in 11 of 59 AI interview reports
 ---
@@ -14,13 +15,13 @@ asked: ML or GenAI system design came up in 11 of 59 AI interview reports
 <tr><td>7. Serving</td><td data-l="Minutes">6</td><td data-l="Questions to answer">In advance or on request? Time limit, where features come from, what if it fails?</td></tr>
 <tr><td>8. Proof and care</td><td data-l="Minutes">6</td><td data-l="Questions to answer">Online test, monitoring, retraining, and how it could go wrong over a year</td></tr>
 </tbody></table></div>
-<h4>In advance or on request?</h4>
+<h2>In advance or on request?</h2>
 <ul>
 <li><strong>In advance</strong> (nightly scores in a table): cheap and simple. Right when the inputs change slowly, such as churn risk.</li>
 <li><strong>On request:</strong> needed when the input is new, such as a payment or a search. Then features need a fast store.</li>
 <li><strong>Both:</strong> compute the heavy part, such as a customer's embedding, at night, and combine it with fresh facts on request. This is the most common answer in practice.</li>
 </ul>
-<h4>What makes an answer sound senior</h4>
+<h2>What makes an answer sound senior</h2>
 <ul>
 <li>Naming the feedback loop: your model's decisions shape the data the next one learns from.</li>
 <li>Having a plan for when the model is unavailable or wrong.</li>
@@ -28,7 +29,7 @@ asked: ML or GenAI system design came up in 11 of 59 AI interview reports
 <li>Asking who might be treated unfairly, and how you'd find out.</li>
 </ul>
 <p>Two complete examples follow: <a href="#payment-fraud-detection">payment fraud</a>, where mistakes are unequal, and <a href="#delivery-time-prediction">delivery times</a>, where the number you show changes what people do. For ranking, see <a href="#recommendation-ranking-systems">recommendations</a>.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>"Design a system to predict which customers will leave." What do you ask first?</summary><div>What will you do with the answer? If it's a discount, then the right question isn't "who will leave" but "who will stay because of the discount". Some would stay anyway, and some will leave whatever you do. That changes the data you need: a past experiment in which some people got an offer and some didn't.</div></details>
 <details><summary>How do you choose the offline metric?</summary><div>Pick the one that matches how the output is used. If people review the top 200 cases, use precision in the top 200. If the probability is multiplied by money, use a calibrated measure such as log loss. Then test the link: over past experiments, did improving it improve the business number? If not, it's the wrong metric.</div></details>
 </div>

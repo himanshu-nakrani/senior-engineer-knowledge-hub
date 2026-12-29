@@ -1,9 +1,10 @@
 title: Performance and capacity planning
 about: Load tests that tell you something
+short: Work out the load you expect, then test with traffic that looks like the real thing. Find the point where delays shoot up, and stay well below it. Aim to run at 60–70% busy, because delays climb steeply beyond that.
 level: Senior
 ---
 <p>"Will it survive the sale?" is a question you can answer with arithmetic and an experiment. Most teams answer it with hope.</p>
-<h4>Two laws worth knowing</h4>
+<h2>Two laws worth knowing</h2>
 <p><strong>Little's law:</strong> requests in progress = arrival rate × time each takes. A service handling 400 requests a second at 250 ms each has 100 in progress. If the database slows and time doubles, you need room for 200, or requests start queueing.</p>
 <p><strong>Waiting grows with load, and not in a straight line.</strong> For a simple queue, average time in the system is service time ÷ (1 − utilisation).</p>
 <div class="tw"><table><thead><tr><th scope="col">Utilisation</th><th scope="col">Response time, if the work takes 10 ms</th></tr></thead><tbody>
@@ -14,10 +15,10 @@ level: Senior
 <tr><td>99%</td><td>1,000 ms</td></tr>
 </tbody></table></div>
 <p>Real systems differ in detail but have the same shape. Running at 60–70% isn't waste; it's what keeps latency flat when traffic jumps.</p>
-<h4 id="try-queue">Try it: how full is too full?</h4>
+<h2 id="try-queue">Try it: how full is too full?</h2>
 <p>Raise the load slowly past 80%. Then add workers and see how much later the curve bends.</p>
 <div class="demo" data-lab="queue" data-card="Raise the load and feel where the wait takes off"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
-<h4>A load test that tells the truth</h4>
+<h2>A load test that tells the truth</h2>
 <ol>
 <li><strong>Write the question first.</strong> "Can checkout handle 3,000 orders a minute with p99 under 800 ms?"</li>
 <li><strong>Send requests at a fixed rate</strong> (an open model). Tools that wait for each reply before sending the next one slow down along with your server and hide the problem. This mistake is called coordinated omission.</li>
@@ -25,11 +26,11 @@ level: Senior
 <li><strong>Raise the load in steps</strong> until something breaks. The breaking point and <em>what</em> broke are the results. A pass at the expected load teaches you much less.</li>
 <li><strong>Hold it for hours</strong> at least once. Leaks and full disks take time.</li>
 </ol>
-<h4>Finding the limit</h4>
+<h2>Finding the limit</h2>
 <p>As load rises, throughput goes up in a line, then flattens. The resource that's full at that point is the bottleneck. Check CPU, memory, disk, network, connection pools, locks and downstream limits, in that order. Fix one and another takes its place, so stop when you reach the target.</p>
-<h4>Planning capacity</h4>
+<h2>Planning capacity</h2>
 <p>Take last year's peak, apply growth, multiply by a safety factor of 1.5 to 2, and check that you still fit with one zone gone. Find the parts that can't grow quickly: database size, provider quotas, IP addresses, GPU availability. Raise those limits weeks ahead, because autoscaling can't help with them.</p>
-<h4>Interview questions</h4><div class="qa">
+<h2>Interview questions</h2><div class="qa">
 <details><summary>Adding servers made the system slower. How?</summary><div>A shared resource was already full. More servers mean more connections to the same database, more lock contention and more cache misses while they warm up. Beyond a point, coordination costs grow faster than the work gets done. Find the shared part and give it less to do.</div></details>
 <details><summary>How do you test for ten times today's traffic without ten times the budget?</summary><div>Test one slice: a single app server and a proportional share of the database, find its limit, then check that adding a second one nearly doubles it. Replay recorded traffic at higher speed. For shared parts such as the main database, test at full size for a short time, off-peak, with an off switch.</div></details>
 </div>

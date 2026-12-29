@@ -1,8 +1,9 @@
 title: Processes, threads and the operating system
 about: What the OS does when your program runs, waits, forks or crashes
+short: A process is a running program with its own memory. Threads share that memory, so they're lighter but can corrupt each other's data. Most server questions come down to what the program is waiting for.
 level: Core
 ---
-<h4>The idea</h4>
+<h2>The idea</h2>
 <ul>
 <li><strong>Process:</strong> a running program with its own virtual address space, file descriptors and at least one thread. Processes are isolated: one crashing doesn't corrupt another.</li>
 <li><strong>Thread:</strong> a unit of execution inside a process. Threads share memory, which makes communication cheap and bugs easy.</li>
@@ -12,8 +13,8 @@ level: Core
 <li><strong>File descriptors:</strong> integers that point to open files, sockets and pipes. Leaking them causes "too many open files" errors in production.</li>
 <li><strong>Durability:</strong> <code>write()</code> usually goes to the OS page cache, not the disk. Only <code>fsync()</code> forces it to storage. Databases call fsync on their write-ahead log for this reason.</li>
 </ul>
-<h4>Linux toolkit for production debugging</h4>
-<div class="code"><div><span>Shell</span></div><pre data-lang="bash" tabindex="0"><code>top / htop            # CPU, memory, load per process
+<h2>Linux toolkit for production debugging</h2>
+<div class="code"><div><span>Shell</span></div><pre data-lang="bash"><code>top / htop            # CPU, memory, load per process
 vmstat 1              # run queue, swapping, context switches per second
 iostat -x 1           # disk utilisation and wait time
 ss -tanp              # open TCP connections and their states
@@ -21,15 +22,17 @@ lsof -p &lt;pid&gt;         # files and sockets a process holds
 strace -p &lt;pid&gt; -f    # live system calls (what is it waiting on?)
 perf top / perf record # where CPU time goes, feeds flame graphs
 dmesg | tail          # kernel messages: OOM killer, disk errors</code></pre></div>
-<h4>How a server waits on 10,000 sockets</h4>
+<h2>How a server waits on 10,000 sockets</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">I/O model</th><th scope="col">How it works</th><th scope="col">Limits</th></tr></thead><tbody>
 <tr><td>Blocking, one thread per connection</td><td data-l="How it works"><code>read()</code> sleeps until data arrives</td><td data-l="Limits">Simple; thousands of threads cost memory and context switches</td></tr>
 <tr><td>Readiness (<code>epoll</code>, <code>kqueue</code>)</td><td data-l="How it works">Ask the kernel which sockets are ready, then read only those</td><td data-l="Limits">One thread serves thousands of connections; your code must never block. Node, Nginx, Redis and asyncio work this way</td></tr>
 <tr><td>Completion (<code>io_uring</code>)</td><td data-l="How it works">Queue up operations in shared memory; the kernel reports when each one is finished</td><td data-l="Limits">Fewer system calls, works for files too; newer, and some hosts disable it for security</td></tr>
 </tbody></table></div>
-<h4>What a container really is</h4>
-<p>A container is an ordinary Linux process with two restrictions. <strong>Namespaces</strong> limit what it can see: its own process list, network interfaces, mounts and hostname. <strong>Cgroups</strong> limit what it can use: CPU, memory and I/O. There's no second kernel, which is why containers start in milliseconds and why a kernel bug affects every container on the host. A virtual machine has its own kernel on virtual hardware, so it's heavier and better isolated.</p>
-<p><strong>Copy-on-write:</strong> <code>fork()</code> doesn't copy memory. Parent and child share pages until one of them writes. Redis relies on this to snapshot a large dataset while still serving traffic, and it's why memory can jump during a snapshot under heavy writes.</p><h4>Interview questions</h4>
+<h2>What a container really is</h2>
+<p>A container is an ordinary Linux process with two restrictions.</p>
+<ul><li><strong>Namespaces</strong> limit what it can see: its own process list, network interfaces, mounts and hostname.</li><li><strong>Cgroups</strong> limit what it can use: CPU, memory and I/O.</li></ul>
+<p>There's no second kernel, which is why containers start in milliseconds and why a kernel bug affects every container on the host. A virtual machine has its own kernel on virtual hardware, so it's heavier and better isolated.</p>
+<p><strong>Copy-on-write:</strong> <code>fork()</code> doesn't copy memory. Parent and child share pages until one of them writes. Redis relies on this to snapshot a large dataset while still serving traffic, and it's why memory can jump during a snapshot under heavy writes.</p><h2>Interview questions</h2>
 <div class="qa">
 <details><summary>Process vs thread: when would you pick each?</summary><div>Processes for isolation and for using many cores in runtimes with a global lock (Python multiprocessing). Threads for cheap shared state and I/O concurrency. Many systems mix them: several worker processes, each with a thread pool or event loop.</div></details>
 <details><summary>CPU is at 10% but requests are slow. What do you check?</summary><div>Waiting, not computing. Check I/O wait (<code>iostat</code>), lock contention, a slow downstream call (traces), connection pool exhaustion, <abbr title="garbage collection">GC</abbr> pauses, DNS lookups, and thread pool saturation. <code>strace</code> or a profiler in "off-CPU" mode shows what threads block on.</div></details>

@@ -1,11 +1,12 @@
 title: Voice and real-time agents
 about: Turn-taking within a few hundred milliseconds
+short: People expect a reply within about a second. You can chain speech-to-text, a model and text-to-speech, or use one model that does it all. Stream every stage, stop talking when interrupted, and take care over how you detect that someone has finished.
 level: AI
 ---
 <p>Voice agents (support lines, appointment booking, in-car assistants) are a fast-growing area with its own engineering problems, mostly about latency.</p>
-<h4>Two architectures</h4>
+<h2>Two architectures</h2>
 <ul><li><strong>Cascade:</strong> speech-to-text → LLM → text-to-speech. Flexible: you can use any LLM, inspect text, and add tools and guardrails. Each step adds latency.</li><li><strong>Speech-to-speech models:</strong> one model hears audio and speaks back. Lower latency and keeps tone of voice, with less control and visibility.</li></ul>
-<h4>The latency budget</h4>
+<h2>The latency budget</h2>
 <p>People expect a reply within about half a second to a second after they stop talking. A cascade has to fit everything inside that, so stream every stage and never wait for a full output.</p>
 <div class="gantt">
 <p><span>End-of-speech detection</span><span><i style="--o:0.0%;--w:20.0%"></i></span><span>~200 ms</span></p>
@@ -16,7 +17,7 @@ level: AI
 <p class="sum"><span>Total</span><span></span><span>0.65–1.35 s</span></p>
 </div>
 <p>Bars use the middle of each range, which adds up to about 1.0 second.</p>
-<h4>What makes them work</h4>
+<h2>What makes them work</h2>
 <ul>
 <li><strong>Streaming everywhere:</strong> start speaking the first sentence while the LLM is still writing the rest.</li>
 <li><strong>Turn detection:</strong> voice activity detection plus a model that judges whether the speaker has finished a thought, so the agent doesn't interrupt pauses.</li>
@@ -27,6 +28,6 @@ level: AI
 <li><strong>Evals:</strong> task completion rate, words recognised correctly, interruptions, average turn latency, and human ratings of naturalness.</li>
 <li><strong>Disclosure and consent:</strong> tell callers they're speaking with an AI, and follow local rules on recording and automated calls.</li>
 </ul>
-<h4>Interview question</h4><div class="qa">
+<h2>Interview question</h2><div class="qa">
 <details><summary>Users say the voice agent "talks over them". What do you change?</summary><div>Look at turn detection first: it's deciding they've finished during a pause. Lengthen the silence it waits for after an unfinished phrase, and shorten it after a complete one. Then check barge-in: when the user speaks, audio must stop within a couple of hundred milliseconds, and the conversation history must record only the words that were actually played. Test with real phone recordings, accents and background noise.</div></details>
 </div><aside class="note try"><p class="lab">Check yourself</p><p>Time each stage of a voice demo you can use today, and say which stage you would cut first and how.</p></aside>

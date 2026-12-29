@@ -1,12 +1,13 @@
 title: Evaluation: the most important skill
 about: Test sets, judges, and knowing it got better
+short: Without tests you can't tell whether a change helped. Collect 50 to 200 real cases, decide what a good answer is, and score every version on them. If a model does the marking, check it against people first.
 level: AI
 asked: Evaluation came up in 14 of 59 AI interview reports
 ---
 <p>Without evals you can't tell whether a prompt change, model switch or new retrieval step helped or hurt. Teams that ship good AI products have good evals. Interviewers for senior AI roles will dig into this.</p>
-<h4>Build the eval set</h4>
+<h2>Build the eval set</h2>
 <ol><li>Start with 50–200 real examples from logs or users, not invented ones. Include edge cases, adversarial inputs and known past failures.</li><li>Write the expected outcome: an exact answer, required facts, or a rubric.</li><li>Grow it every time you find a failure in production.</li><li>Keep a held-out set you don't tune on.</li></ol>
-<h4>Scoring methods</h4>
+<h2>Scoring methods</h2>
 <div class="tw"><table class="stack"><thead><tr><th scope="col">Method</th><th scope="col">Use for</th><th scope="col">Notes</th></tr></thead><tbody>
 <tr><td>Code-based checks</td><td data-l="Use for">Exact match, regex, JSON validity, tests pass, SQL returns right rows</td><td data-l="Notes">Cheapest and most reliable; use wherever possible</td></tr>
 <tr><td>Reference metrics (BLEU, ROUGE, embedding similarity)</td><td data-l="Use for">Rough similarity to a reference</td><td data-l="Notes">Weak for open-ended answers</td></tr>
@@ -14,7 +15,7 @@ asked: Evaluation came up in 14 of 59 AI interview reports
 <tr><td>Human review</td><td data-l="Use for">Ground truth, calibrating judges, high-stakes domains</td><td data-l="Notes">Slow and costly; sample</td></tr>
 <tr><td>Online signals</td><td data-l="Use for">Thumbs, edits, retries, escalations, task completion, A/B tests</td><td data-l="Notes">The final word on real value</td></tr>
 </tbody></table></div>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>JUDGE = """You grade whether an answer is supported by the given documents.
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>JUDGE = """You grade whether an answer is supported by the given documents.
 Return JSON: {"supported": true|false, "unsupported_claims": [...]}
 An answer is supported only if every factual claim appears in the documents."""
 
@@ -37,13 +38,13 @@ def run_eval(cases, system_under_test):
 <li><strong>Statistical care:</strong> with 100 cases, a 3-point difference may be noise. Run multiple samples and look at confidence intervals.</li>
 <li><strong>Tools:</strong> simple scripts and spreadsheets are fine to start. Frameworks and platforms help at scale: promptfoo, Ragas, DeepEval, Braintrust, LangSmith, Langfuse, Phoenix.</li>
 </ul>
-<h4>How sure can you be with 100 test cases?</h4>
+<h2>How sure can you be with 100 test cases?</h2>
 <p>If 85 of 100 pass, the true rate is probably between about 77% and 91%. So 85 against 88 tells you almost nothing. With 1,000 cases the margin shrinks to about ±2 points. Two ways to learn more from a small set:</p>
 <ul>
 <li><strong>Compare in pairs.</strong> Run both versions on the same cases and look only at those where they disagree. If B fixes 12 and breaks 3, that's strong evidence even with 100 cases. If it fixes 8 and breaks 6, it's noise.</li>
 <li><strong>Repeat runs.</strong> Models vary between runs. Three to five runs per case show which failures are steady and which come and go.</li>
 </ul>
-<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from math import comb, sqrt
+<div class="code"><div><span>Python</span></div><pre data-lang="python"><code>from math import comb, sqrt
 
 def wilson(passed, n, z=1.96):                       # 95% interval for a pass rate
     p, d = passed / n, 1 + z*z/n
@@ -55,8 +56,8 @@ def sign_test(fixed, broke):                         # chance of a split this un
     return min(1.0, 2 * sum(comb(n, i) for i in range(k, n + 1)) / 2**n)
 
 print(wilson(85, 100), sign_test(12, 3), sign_test(8, 6))  # about (0.77, 0.91), 0.035, 0.79</code></pre></div>
-<h4>Evals as a gate</h4>
-<p>Run a small, fast set on every change (a few minutes, mostly code checks) and the full set before release. Block on safety cases and known regressions: those must be 100%. For overall quality, allow a small drop within noise, but show it to a person.</p><h4>Interview questions</h4><div class="qa">
+<h2>Evals as a gate</h2>
+<p>Run a small, fast set on every change (a few minutes, mostly code checks) and the full set before release. Block on safety cases and known regressions: those must be 100%. For overall quality, allow a small drop within noise, but show it to a person.</p><h2>Interview questions</h2><div class="qa">
 <details><summary>How do you know your LLM judge is trustworthy?</summary><div>Have humans label 100–200 outputs, run the judge on the same ones, and measure agreement (accuracy, Cohen's kappa). Inspect disagreements, tighten the rubric, use a strong judge model, randomise order in pairwise tests, and re-check agreement when you change the judge.</div></details>
 <details><summary>Your eval score is 95% and users are unhappy. What's wrong?</summary><div>The eval doesn't look like reality. It may contain easy or old cases, grade the wrong thing (correct but slow, rude or too long), or miss what users really ask. Sample recent conversations, label a hundred, and compare the failure rate with your eval's. Then replace the easy cases with real ones, and expect the score to fall.</div></details>
 <details><summary>How do you evaluate something with no single right answer, like a summary?</summary><div>Break "good" into questions that can be answered yes or no: does it include the decision, is every number in the source, is it under 100 words, does it leave out the irrelevant section? Judges, human or model, agree far more on those than on a score from 1 to 10. For overall preference, compare two versions side by side with the order shuffled.</div></details>
