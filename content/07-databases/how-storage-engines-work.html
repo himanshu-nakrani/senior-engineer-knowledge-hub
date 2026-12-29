@@ -1,0 +1,28 @@
+title: How storage engines work
+about: B-trees, LSM trees and columns
+level: Senior
+---
+<ul>
+<li><strong>B+ tree</strong> (Postgres, MySQL InnoDB): pages of sorted keys, a few levels deep even for billions of rows. Updates in place. Fast reads and range scans; random writes cause random I/O.</li>
+<li><strong><abbr title="log-structured merge">LSM</abbr> tree</strong> (Cassandra, RocksDB, ScyllaDB, many time-series stores): writes go to an in-memory table and a log, then flush to immutable sorted files (SSTables) that are merged in the background (compaction). Very fast writes. Reads may check several files, helped by Bloom filters.</li>
+<li><strong>Write-ahead log (WAL):</strong> every change is appended to a log and fsynced before it's applied, so a crash can replay it. The WAL also feeds replication and change data capture.</li>
+<li><strong>Row vs column storage:</strong> row stores (OLTP) read whole rows fast for transactions. Column stores (BigQuery, Snowflake, ClickHouse, Redshift, Parquet files) store each column together, compress well and scan only needed columns, which makes analytics 10–100x faster.</li>
+</ul>
+<div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">B+ tree</th><th scope="col">LSM tree</th></tr></thead><tbody>
+<tr><td>Writes</td><td data-l="B+ tree">Slower, random</td><td data-l="LSM tree">Fast, sequential</td></tr>
+<tr><td>Reads</td><td data-l="B+ tree">Fast, predictable</td><td data-l="LSM tree">Slower, depends on compaction</td></tr>
+<tr><td>Space</td><td data-l="B+ tree">Fragmentation</td><td data-l="LSM tree">Temporary duplicates until compaction</td></tr>
+<tr><td>Fit</td><td data-l="B+ tree">General OLTP</td><td data-l="LSM tree">Write-heavy, time-series, logs</td></tr>
+</tbody></table></div>
+<h4>One write, three costs</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Cost</th><th scope="col">Meaning</th><th scope="col">B+ tree</th><th scope="col">LSM tree</th></tr></thead><tbody>
+<tr><td>Write amplification</td><td data-l="Meaning">Bytes written to disk per byte you wrote</td><td data-l="B+ tree">A whole page for a small change, plus the log</td><td data-l="LSM tree">Data is rewritten at each compaction level; 10–30x is common</td></tr>
+<tr><td>Read amplification</td><td data-l="Meaning">Places checked per read</td><td data-l="B+ tree">One path down the tree</td><td data-l="LSM tree">Memory, then several files; Bloom filters skip most</td></tr>
+<tr><td>Space amplification</td><td data-l="Meaning">Disk used per byte of live data</td><td data-l="B+ tree">Half-empty pages</td><td data-l="LSM tree">Old versions waiting for compaction</td></tr>
+</tbody></table></div>
+<p>You can lower any two by accepting more of the third. That's the choice behind compaction settings: <strong>levelled</strong> compaction keeps reads and space cheap and writes expensive; <strong>tiered</strong> compaction does the reverse.</p>
+<h4>What happens when you commit in Postgres</h4>
+<ol><li>The change is made to a page in shared memory.</li><li>A record describing it goes into the write-ahead log, which is fsynced. Commits arriving together share one fsync.</li><li>The client hears "committed".</li><li>Later, a checkpoint writes the changed pages to the data files, and older log can be recycled.</li></ol>
+<p>A crash after step 3 loses nothing: recovery replays the log from the last checkpoint.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Why can deleting data from Cassandra make reads slower?</summary><div>A delete writes a marker (a tombstone), because the old value may sit in several immutable files and on other replicas. Reads must step over those markers until compaction clears them, which only happens after a grace period. A queue built on Cassandra is the classic trap: every read wades through everything already consumed.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Say which engine you would pick for a payments ledger, a sensor feed and a sales dashboard, with one reason each.</p></aside>

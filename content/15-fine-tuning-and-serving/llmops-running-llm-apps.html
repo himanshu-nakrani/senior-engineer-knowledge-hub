@@ -1,0 +1,25 @@
+title: LLMOps: running LLM apps
+about: Traces, versions, rollouts and cost per feature
+level: AI
+---
+<ul>
+<li><strong>Traces:</strong> log every call under one trace ID: versions, inputs (redacted), outputs, tool calls, tokens, time, cost and user feedback. Common tools are Langfuse, LangSmith and Arize Phoenix. Several companies in this market changed owners in 2026. If your code records traces in the OpenTelemetry format, you can switch tools without touching it.</li>
+<li><strong>Versions:</strong> prompts, model names, search settings and tool definitions are configuration, and each has a version. Every change goes through the evals, then to a small share of traffic.</li>
+<li><strong>A gateway:</strong> one internal service in front of all providers. It handles keys, limits, retries, fallbacks, cost per team and logs. See <a href="#llm-gateway-whole-company">LLM gateway for a company</a>.</li>
+<li><strong>Routing:</strong> a small model or a classifier decides whether a request needs the expensive one.</li>
+<li><strong>Semantic cache:</strong> give a stored answer when a new question is nearly the same as an old one. Set the bar for "nearly" high, and never share personal answers.</li>
+<li><strong>Cost limits:</strong> a budget for each user and tenant, a maximum length, and an alert when spending jumps.</li>
+<li><strong>Live quality:</strong> score a sample of real traffic. Watch feedback, refusals, answer length and tool errors. Pin model versions, because providers change models, and run the evals before you switch.</li>
+<li><strong>The loop that improves it:</strong> each failure in production gets a label and joins the eval set, and perhaps the training data.</li>
+</ul>
+<h4>What one good trace looks like</h4>
+<div class="tw"><table><thead><tr><th scope="col">Step</th><th scope="col">Record</th></tr></thead><tbody>
+<tr><td>Request</td><td>Trace ID, team, feature, user (hashed), app version</td></tr>
+<tr><td>Retrieval</td><td>Query after rewriting, document IDs and scores, time taken</td></tr>
+<tr><td>Model call</td><td>Exact model version, prompt version, settings, input, cached and output tokens, time to first token, stop reason, cost</td></tr>
+<tr><td>Tool call</td><td>Name, arguments (redacted), result size, error, time</td></tr>
+<tr><td>Outcome</td><td>Shown, edited, retried, thumbs, handed to a person</td></tr>
+</tbody></table></div>
+<p>With this you can answer "why did it say that?" in minutes, and turn any bad answer into a test case with one click.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Quality dropped last Tuesday and nobody deployed anything. What do you check?</summary><div>Things that change without you: the model behind an unpinned name, documents in the index, an API a tool calls, and the kind of questions people ask. Compare traces from before and after: retrieval scores, output length, refusal rate, tool errors. Re-run your eval set against the pinned old version if it's still available. Then pin what wasn't pinned.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write the rollout plan for switching model providers: the evals, the canary, what you would watch, and how you go back.</p></aside>

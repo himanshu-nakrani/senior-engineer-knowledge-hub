@@ -1,0 +1,21 @@
+title: The STAR method, with a full example
+about: A complete story, and the follow-up questions
+level: Core to senior
+---
+<p><strong>S</strong>ituation (one or two sentences of context), <strong>T</strong>ask (your responsibility), <strong>A</strong>ction (what <em>you</em> did, most of the time here, with your reasoning), <strong>R</strong>esult (numbers, plus what you learned). Two minutes is a good length; let them ask follow-ups.</p>
+<h4>Example: "Tell me about a time you improved a system's performance"</h4>
+<dl class="star">
+<dt>Situation</dt><dd>Our checkout API's p99 latency had grown to 2.4 seconds during sale events, and conversion dropped about 8% on those days.</dd>
+<dt>Task</dt><dd>I owned the checkout service, so I took on getting p99 under 500 ms before the next sale, six weeks out.</dd>
+<dt>Action</dt><dd>I added tracing and found 70% of the time was in the pricing call, which made one database query per cart item. I proposed batching it into one query and caching promotion rules in Redis with a 60-second <abbr title="time to live: how long a copy is kept">TTL</abbr>. I wrote a short design doc because caching prices risked showing stale discounts. I agreed the TTL with the pricing team and added cache invalidation on promotion edits. I load-tested at 3x expected peak and rolled out behind a feature flag to 5%, then 100%.</dd>
+<dt>Result</dt><dd>p99 dropped to 380 ms, sale-day conversion recovered, and database load fell 60%. I turned the tracing setup into a template that two other teams adopted. I learned to measure before optimising: my first guess was the payment call.</dd>
+</dl>
+<p>Say "I", not "we", for your part. Have numbers ready. Include a reflection: what you'd do differently.</p>
+<h4>Weak and strong versions of one line</h4>
+<div class="tw"><table><thead><tr><th scope="col">Weak</th><th scope="col">Strong</th></tr></thead><tbody>
+<tr><td>"We improved performance a lot."</td><td>"I cut p99 from 2.4 s to 380 ms, measured over the next sale."</td></tr>
+<tr><td>"There was some disagreement."</td><td>"The pricing lead worried about stale discounts, so I showed her how often prices change and we agreed on 60 seconds."</td></tr>
+<tr><td>"I learned to communicate better."</td><td>"Now I post the risky assumption in the design doc's first paragraph. It has caught two problems since."</td></tr>
+</tbody></table></div><h4>Interview question</h4><div class="qa">
+<details><summary>The interviewer keeps interrupting with "why?". Is it going badly?</summary><div>Usually the opposite: they're checking depth, and your story is worth checking. Answer the question directly, in one or two sentences, then ask if you should carry on. Prepare the second layer of each story: why that option, what you rejected, what the numbers were before, and what you'd change.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Record yourself telling one story in two minutes. Count how often you say "we", and how many numbers you give.</p></aside>

@@ -1,0 +1,43 @@
+title: Sorting and selection
+about: Merge, quick and external sort, and the k-th item in linear time
+level: Core
+---
+<p>You'll rarely write a sort at work, but interviewers use sorting to check that you understand recursion, stability and cost. And "sort it first" is the opening move for a surprising number of problems.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Algorithm</th><th scope="col">Average</th><th scope="col">Worst</th><th scope="col">Extra space</th><th scope="col">Stable</th><th scope="col">Worth knowing because</th></tr></thead><tbody>
+<tr><td>Merge sort</td><td data-l="Average">O(n log n)</td><td data-l="Worst">O(n log n)</td><td data-l="Extra space">O(n)</td><td data-l="Stable">Yes</td><td data-l="Worth knowing because">Sorts linked lists and data too big for memory</td></tr>
+<tr><td>Quicksort</td><td data-l="Average">O(n log n)</td><td data-l="Worst">O(n²)</td><td data-l="Extra space">O(log n)</td><td data-l="Stable">No</td><td data-l="Worth knowing because">Fast in practice; its partition step gives you quickselect</td></tr>
+<tr><td>Heapsort</td><td data-l="Average">O(n log n)</td><td data-l="Worst">O(n log n)</td><td data-l="Extra space">O(1)</td><td data-l="Stable">No</td><td data-l="Worth knowing because">Guaranteed bound with no extra memory</td></tr>
+<tr><td>Insertion sort</td><td data-l="Average">O(n²)</td><td data-l="Worst">O(n²)</td><td data-l="Extra space">O(1)</td><td data-l="Stable">Yes</td><td data-l="Worth knowing because">Best for tiny or nearly sorted input; used inside the others</td></tr>
+<tr><td>Counting / radix sort</td><td data-l="Average">O(n + k)</td><td data-l="Worst">O(n + k)</td><td data-l="Extra space">O(n + k)</td><td data-l="Stable">Yes</td><td data-l="Worth knowing because">Beats n log n when keys are small integers</td></tr>
+<tr><td>Timsort</td><td data-l="Average">O(n log n)</td><td data-l="Worst">O(n log n)</td><td data-l="Extra space">O(n)</td><td data-l="Stable">Yes</td><td data-l="Worth knowing because">Python's and Java's object sort; O(n) on sorted runs</td></tr>
+</tbody></table></div>
+<p><strong>Stable</strong> means equal items keep their original order. That lets you sort by name, then by department, and end up with names in order inside each department.</p>
+<p><strong>No comparison sort can beat O(n log n).</strong> There are n! possible orders, each comparison answers one yes/no question, and log₂(n!) grows like n log n. Counting sort escapes the limit by not comparing.</p>
+<h4>Quickselect: the k-th smallest in O(n) average</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import random
+
+def kth_smallest(a, k):                    # k is 1-based
+    a = a[:]
+    lo, hi, k = 0, len(a) - 1, k - 1
+    while True:
+        pivot = a[random.randint(lo, hi)]  # random pivot avoids the O(n^2) case
+        lt, i, gt = lo, lo, hi
+        while i &lt;= gt:                     # three-way partition: &lt; pivot, == pivot, &gt; pivot
+            if a[i] &lt; pivot:
+                a[lt], a[i] = a[i], a[lt]; lt += 1; i += 1
+            elif a[i] &gt; pivot:
+                a[i], a[gt] = a[gt], a[i]; gt -= 1
+            else:
+                i += 1
+        if k &lt; lt: hi = lt - 1             # continue in one side only
+        elif k &gt; gt: lo = gt + 1
+        else: return a[k]</code></pre></div>
+<p>You recurse into one side only, so the expected work is n + n/2 + n/4 + … = O(n). The three-way partition matters: with many duplicates, a two-way version degrades to O(n²).</p>
+<h4>Sorting data that doesn't fit in memory</h4>
+<p>External merge sort: read chunks that fit, sort each one, write it to disk, then merge all the sorted files with a heap holding one item from each. To sort 100 GB with 10 GB of RAM you make 10 runs and merge them in a single pass. Databases do this when a sort spills to disk.</p>
+<p><strong>Practise:</strong> sort colors, merge sorted array, sort list, kth largest element, largest number (custom comparator), wiggle sort II, count of inversions.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>You need the top 100 of a billion numbers. Sort, heap or quickselect?</summary><div>A min-heap of size 100: one pass, O(n log 100), and it works on a stream because it only holds 100 items. Quickselect is O(n) but needs everything in memory and changeable. Sorting does far more work than the question needs. Across machines, take each machine's top 100 and merge.</div></details>
+<details><summary>Why do library sorts switch to insertion sort for small pieces?</summary><div>For about 16–32 items, insertion sort's simple loop and cache-friendly access beat the overhead of recursion and merging, even though its Big-O is worse. Constants win at small sizes.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write merge sort from memory, then change it to count inversions. For [2, 4, 1, 3, 5] the answer is 3.</p></aside>

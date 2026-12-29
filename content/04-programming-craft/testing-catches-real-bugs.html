@@ -1,0 +1,47 @@
+title: Testing that catches real bugs
+about: What to test at each level, and what to leave out
+level: Core to senior
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Layer</th><th scope="col">Tests</th><th scope="col">Speed</th><th scope="col">Catches</th></tr></thead><tbody>
+<tr><td>Unit</td><td data-l="Tests">One function or class, dependencies faked</td><td data-l="Speed">ms</td><td data-l="Catches">Logic errors, edge cases</td></tr>
+<tr><td>Integration</td><td data-l="Tests">Real database, real queue, in a container</td><td data-l="Speed">seconds</td><td data-l="Catches">Queries, serialisation, config</td></tr>
+<tr><td>Contract</td><td data-l="Tests">API shape between two services</td><td data-l="Speed">fast</td><td data-l="Catches">Breaking changes between teams</td></tr>
+<tr><td>End to end</td><td data-l="Tests">Whole system like a user</td><td data-l="Speed">minutes</td><td data-l="Catches">Wiring and flows; keep few</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># pytest: arrange, act, assert; parametrise edge cases
+import pytest
+
+# 179.82 rounds to 180
+@pytest.mark.parametrize("amount,expected", [(0, 0), (100, 18), (999, 180)])
+def test_gst(amount, expected):
+    assert gst_paise(amount) == expected
+
+def test_rejects_negative():
+    with pytest.raises(ValueError):
+        gst_paise(-1)
+
+# Fake instead of mock where you can: a tiny in-memory repo
+class FakeRepo:
+    def __init__(self): self.rows = {}
+    def save(self, u): self.rows[u.id] = u
+    def get(self, id): return self.rows.get(id)</code></pre></div>
+<ul>
+<li><strong>Mocks vs fakes:</strong> mocks check that calls happened and tie tests to implementation details. Fakes are working light versions and make tests survive refactors.</li>
+<li><strong>Property-based testing</strong> (Hypothesis): state a rule ("decode(encode(x)) == x") and let the library generate hundreds of inputs.</li>
+<li><strong>Flaky tests</strong> usually come from time, randomness, shared state, ordering, or real network calls. Freeze time, seed randomness, isolate state.</li>
+<li><strong>Coverage</strong> shows what is untested, not that tested code is right.</li>
+<li><strong>TDD:</strong> write a failing test, make it pass simply, refactor. Useful for tricky logic and bug fixes (write the test that reproduces the bug first).</li>
+</ul>
+<h4>Which kind of stand-in?</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Double</th><th scope="col">What it does</th><th scope="col">Good for</th></tr></thead><tbody>
+<tr><td>Stub</td><td data-l="What it does">Returns fixed answers</td><td data-l="Good for">Forcing a path: "the gateway says declined"</td></tr>
+<tr><td>Fake</td><td data-l="What it does">A small working version</td><td data-l="Good for">Repositories, clocks, queues</td></tr>
+<tr><td>Spy</td><td data-l="What it does">Records what was called</td><td data-l="Good for">"Exactly one email was sent"</td></tr>
+<tr><td>Mock</td><td data-l="What it does">Fails unless called as scripted</td><td data-l="Good for">Protocols where the call itself is the point</td></tr>
+</tbody></table></div>
+<p><strong>Inject the clock.</strong> Pass <code>now</code> in as a parameter or a small clock object. Tests for expiry, retries and month-ends then run instantly and never fail at midnight.</p>
+<p><strong>Is the suite any good?</strong> Mutation testing makes small changes to your code, such as <code>&lt;</code> to <code>&lt;=</code>, and checks that a test fails. A mutant that survives is a line your tests run but don't check. Coverage can't tell you that.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>How do you test code that calls an LLM?</summary><div>Unit-test the code around it with a fake model that returns fixed outputs. Test prompt quality separately with an evaluation set and scoring (<a href="#p14">Part 14</a>). Record and replay real responses for integration tests so CI is fast and deterministic.</div></details>
+<details><summary>The test suite takes 40 minutes. What do you do?</summary><div>Measure which tests take the time; usually a few percent take most of it. Run tests in parallel with isolated data, reuse one database container and roll back transactions between tests, move logic checks from end-to-end down to unit level, and run only affected tests on each push with the full suite before merge.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Take one bug you fixed recently. Write the test that would have caught it, confirm it fails on the old code, and say which layer it belongs in.</p></aside>

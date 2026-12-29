@@ -1,0 +1,28 @@
+title: Ride hailing
+about: Live positions, matching, and one driver for one ride
+level: Senior
+---
+<p><strong>Requirements:</strong> a rider asks for a car. Nearby drivers are found, one is matched, and the rider watches the car come closer on a map. Then the fare and the payment. A million active drivers send their position every 4 seconds.</p>
+<p><strong>Estimates:</strong> that's 250,000 updates a second, and each one is out of date after 4 seconds. So keep only the latest position of each driver, in memory. A million drivers at 100 bytes each is just 100 MB.</p>
+<h4>Who's nearby?</h4>
+<p>Cut the map into small cells: geohash squares or H3 hexagons. For each cell, keep the set of drivers in it, for example in Redis. To find drivers near a rider, read the rider's cell and the cells around it. Most updates stay inside one cell, so only the position changes.</p>
+<h4>Choosing a driver</h4>
+<ol>
+<li>Take the free drivers in the nearest cells.</li>
+<li>Rank them by arrival time on real roads. A driver 300 metres away across a river is far.</li>
+<li>Offer the ride to the best one for about ten seconds. If they refuse or don't answer, offer it to the next.</li>
+</ol>
+<h4>One driver, one ride</h4>
+<p>Two riders may be about to get the same driver at the same moment. Let the database decide with one conditional update: change the driver from "available" to "offered" only if they're still available. One update succeeds. The other changes nothing, and that dispatcher takes the next driver.</p>
+<h4>The trip</h4>
+<p>A trip moves through fixed states: requested, matched, arriving, in progress, then completed or cancelled. Save each change in a durable database, because the trip decides the fare. You can afford to lose a position. You can't afford to lose a trip.</p>
+<h4>Smaller parts</h4>
+<ul>
+<li><strong>Live map:</strong> the rider's phone has a WebSocket to a service that follows that one driver.</li>
+<li><strong>Higher prices at busy times:</strong> a stream job compares requests with free drivers in each cell every minute. Show the price before the rider confirms.</li>
+<li><strong>Payment:</strong> after the trip, in the background, with an idempotency key. See <a href="#payment-system-ticket-booking">payments</a>.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>The location service loses all its memory. How bad is it?</summary><div>Less than it sounds. Drivers report every four seconds, so the picture rebuilds itself almost at once. That's why it can live in memory. Trips in progress must not depend on it: their state is in the durable database, and matching pauses for a few seconds. Say this proactively, because it shows you know which data is precious.</div></details>
+<details><summary>Why use hexagonal cells instead of a square grid?</summary><div>All six neighbours of a hexagon are the same distance away, so "expand the search by one ring" grows evenly. A square's corner neighbours are farther than its side ones. Cells also come in several sizes, so you can use small ones in a city centre and large ones in the countryside.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Explain how two dispatchers racing for the same driver end with exactly one winner, and write the conditional update that decides it.</p></aside>

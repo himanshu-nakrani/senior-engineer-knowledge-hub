@@ -1,0 +1,48 @@
+title: Linked lists
+about: Reverse, find the middle, detect a cycle
+level: Core
+---
+<p><strong>Signal:</strong> the input is a list node, or you need O(1) removal from the middle of a sequence. Interviewers like these problems because the logic is easy and the pointer handling isn't.</p>
+<h4>Three moves that solve almost all of them</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class Node:
+    def __init__(self, val=0, next=None): self.val, self.next = val, next
+
+def reverse(head):                          # 1. reverse in place
+    prev = None
+    while head:
+        head.next, prev, head = prev, head, head.next
+    return prev
+
+def middle(head):                           # 2. slow and fast pointers
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+    return slow
+
+def merge(a, b):                            # 3. a dummy head removes edge cases
+    dummy = tail = Node()
+    while a and b:
+        if a.val &lt;= b.val: tail.next, a = a, a.next
+        else: tail.next, b = b, b.next
+        tail = tail.next
+    tail.next = a or b
+    return dummy.next</code></pre></div>
+<p>Combine them: "is this list a palindrome?" is find the middle, reverse the second half, compare. "Sort a list" is split at the middle, sort both halves, merge.</p>
+<h4>Finding where a cycle begins</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def cycle_start(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+        if slow is fast:                    # they met inside the cycle
+            slow = head
+            while slow is not fast:         # step together from head and meeting point
+                slow, fast = slow.next, fast.next
+            return slow
+    return None</code></pre></div>
+<p>Why the second loop works: let the cycle begin <em>a</em> steps from the head, and let the pointers meet <em>b</em> steps into it. Fast has walked twice as far as slow, so 2(a + b) = a + b + (whole laps), which means a + b is a whole number of laps. From the meeting point, <em>a</em> more steps therefore lands exactly on the start of the cycle. Walking <em>a</em> steps from the head lands there too.</p>
+<p><strong>Practise:</strong> remove nth node from end, reorder list, reverse nodes in k-group, copy list with random pointer, merge k sorted lists, add two numbers, intersection of two lists.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>When is a linked list the right choice in production code?</summary><div>Rarely alone, because of cache misses. It earns its place when you already hold a reference to the node and must move or remove it in O(1): the recency order in an <abbr title="least recently used">LRU</abbr> cache, timer wheels, free lists inside memory allocators, and the kernel's own queues.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Losing the rest of the list by overwriting <code>next</code> before saving it.</li><li>Forgetting to cut the first half when splitting, which leaves a cycle.</li><li>Writing special cases for the head when a dummy node would do.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Reverse nodes in groups of k without extra memory in 25 minutes. For 1→2→3→4→5 and k = 2 the result is 2→1→4→3→5.</p></aside>

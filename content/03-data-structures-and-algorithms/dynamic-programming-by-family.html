@@ -1,0 +1,75 @@
+title: Dynamic programming by family
+about: Six families that cover nearly every DP problem
+level: Core to senior
+---
+<p><abbr title="dynamic programming">DP</abbr> feels endless until you notice that most problems belong to one of six families. Learn one member of each family well, and the others are small changes. The method for finding a state is in <a href="#dynamic-programming">the main lesson</a>.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Family</th><th scope="col">The state</th><th scope="col">Examples</th></tr></thead><tbody>
+<tr><td>Along a line</td><td data-l="The state">Best answer ending at i, or using the first i</td><td data-l="Examples">House robber, word break, longest increasing subsequence</td></tr>
+<tr><td>Knapsack</td><td data-l="The state">Best or number of ways for capacity c</td><td data-l="Examples">Partition equal subset, coin change, target sum</td></tr>
+<tr><td>Two sequences or a grid</td><td data-l="The state">First i of one, first j of the other</td><td data-l="Examples">Edit distance, common subsequence, unique paths</td></tr>
+<tr><td>Intervals</td><td data-l="The state">Best for the range l to r</td><td data-l="Examples">Burst balloons, palindromes, matrix chain</td></tr>
+<tr><td>State machine or bitmask</td><td data-l="The state">Which mode you're in, or which items are used</td><td data-l="Examples">Stock trading, assignment, travelling salesman</td></tr>
+<tr><td>Trees</td><td data-l="The state">A few numbers returned from each subtree</td><td data-l="Examples">House robber III, maximum path sum, tree cameras</td></tr>
+</tbody></table></div>
+<h4>Knapsack: the direction of one loop</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def knapsack(weights, values, cap):                   # each item at most once
+    best = [0] * (cap + 1)
+    for w, v in zip(weights, values):
+        # downwards: best[c - w] is still "without this item"
+        for c in range(cap, w - 1, -1):
+            best[c] = max(best[c], best[c - w] + v)
+    return best[cap]
+
+def coin_ways(coins, amount):                         # each coin any number of times
+    ways = [1] + [0] * amount
+    for coin in coins:  # coins outside: counts sets, not orders
+        for a in range(coin, amount + 1):             # upwards: the coin may be used again
+            ways[a] += ways[a - coin]
+    return ways[amount]</code></pre></div>
+<p>Going down means each item is used at most once. Going up allows it again and again. That one detail separates "partition equal subset sum" from "coin change". And putting the coins in the outer loop counts sets of coins; putting the amount outside counts orders, so 1+2 and 2+1 become different.</p>
+<h4>Intervals: ask what happens last</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def max_coins(nums):                    # burst balloons
+    a = [1, *nums, 1]
+    n = len(a)
+    best = [[0] * n for _ in range(n)]  # best[l][r]: everything strictly between burst
+    for gap in range(2, n):             # short ranges first
+        for l in range(n - gap):
+            r = l + gap
+            best[l][r] = max(best[l][m] + a[l] * a[m] * a[r] + best[m][r]  # m bursts last
+                             for m in range(l + 1, r))
+    return best[0][n - 1]</code></pre></div>
+<p>If you ask which balloon bursts first, the two sides depend on each other. Ask which bursts <strong>last</strong>, and they don't. When a DP seems impossible because the parts interact, try choosing the last step.</p>
+<h4>States with names, and states made of bits</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def max_profit_cooldown(prices):       # one share, one day's rest after selling
+    hold, sold, free = float("-inf"), 0, 0
+    for p in prices:
+        hold, sold, free = max(hold, free - p), hold + p, max(free, sold)
+    return max(sold, free)
+
+def cheapest_assignment(cost):         # n people, n jobs, one each; n up to about 18
+    n = len(cost)
+    best = [float("inf")] * (1 &lt;&lt; n)
+    best[0] = 0
+    for mask in range(1 &lt;&lt; n):         # mask: which jobs are taken
+        person = bin(mask).count("1")  # so this person is next
+        if person &lt; n:
+            for job in range(n):
+                if not mask &gt;&gt; job &amp; 1:
+                    new = mask | 1 &lt;&lt; job
+                    best[new] = min(best[new], best[mask] + cost[person][job])
+    return best[-1]</code></pre></div>
+<p>In the first one, each day ends in one of three modes and each mode knows where it could have come from. Draw the arrows and the code writes itself. In the second, a set of up to about 20 things fits in one integer, one bit each.</p>
+<h4>Trees: return more than one number</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def rob_tree(root):  # no two neighbours in a tree
+    def walk(node):  # -&gt; (best without this node, best with it)
+        if not node:
+            return 0, 0
+        l, r = walk(node.left), walk(node.right)
+        return max(l) + max(r), node.val + l[0] + r[0]
+    return max(walk(root))</code></pre></div>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you get the actual choice, not just the best value?</summary><div>Keep the whole table and walk back from the final state. At each step, see which earlier state explains the value, and record that choice. If you compressed the table to one row you've lost the information, so either keep a separate table of decisions or say that you're trading memory for it.</div></details>
+<details><summary>Top-down with a cache, or bottom-up with a table?</summary><div>Top-down is quicker to write and only visits states you need. It can hit the recursion limit and is slower by a constant. Bottom-up lets you shrink memory and is easy to time. In an interview, write whichever you'd get right first, usually top-down, and offer the other.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Writing code before saying in words what a state means.</li><li>Forgetting that an impossible state should be infinity and not zero.</li><li>Using a knapsack when the capacity is a billion.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Solve one problem from each family this week. Before each one, write the sentence "dp[…] is …". If you can't finish the sentence, you're not ready to code.</p></aside>

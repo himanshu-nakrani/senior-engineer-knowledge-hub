@@ -1,0 +1,74 @@
+title: Spanning trees, bridges and stop limits
+about: Kruskal, Bellman-Ford, and finding the link that splits a network
+level: Core to senior
+---
+<p><abbr title="breadth-first search">BFS</abbr>, topological sort and Dijkstra cover most interviews. These are the next ones, for harder loops and for work on networks, routes and dependencies.</p>
+<h4>Connect everything as cheaply as possible, and paths with a limit</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def minimum_spanning_tree(n, edges):                  # Kruskal: edges are (cost, a, b)
+    parent = list(range(n))
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    total, used = 0, 0
+    for cost, a, b in sorted(edges):                  # cheapest first
+        a, b = find(a), find(b)
+        if a != b:                                    # joins two separate groups
+            parent[a] = b
+            total += cost
+            used += 1
+    return total if used == n - 1 else None  # None: not everything can be connected
+
+# Bellman-Ford, limited to stops + 1 flights
+def cheapest_flight(n, flights, src, dst, stops):
+    dist = [float("inf")] * n
+    dist[src] = 0
+    for _ in range(stops + 1):
+        new = dist[:]  # a copy, so each round adds one flight only
+        for a, b, price in flights:
+            new[b] = min(new[b], dist[a] + price)
+        dist = new
+    return dist[dst] if dist[dst] &lt; float("inf") else -1</code></pre></div>
+<p><strong>Kruskal</strong> takes the cheapest link that joins two separate groups, until everything is one group. It's greedy and it's right: for any group, the cheapest link that leaves it can always be part of a best answer.</p>
+<p><strong>Bellman-Ford</strong> relaxes every edge again and again. After k rounds you have the best route with at most k edges, which is just what "at most k stops" asks for. It also accepts negative costs. After V − 1 rounds, with V nodes, every best route is found. If one more round still improves something, there's a negative cycle.</p>
+<h4>Which single link would split the network?</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def bridges(n, edges):                                # links whose loss splits the network
+    graph = [[] for _ in range(n)]
+    for i, (a, b) in enumerate(edges):
+        graph[a].append((b, i)); graph[b].append((a, i))
+    seen, low, out, clock = [0] * n, [0] * n, [], 0
+    def walk(node, came_by):
+        nonlocal clock
+        clock += 1
+        seen[node] = low[node] = clock
+        for nxt, i in graph[node]:
+            if i == came_by:
+                continue
+            if seen[nxt]:
+                low[node] = min(low[node], seen[nxt])          # a way back up
+            else:
+                walk(nxt, i)
+                low[node] = min(low[node], low[nxt])
+                if low[nxt] &gt; seen[node]:                      # no way round this edge
+                    out.append(edges[i])
+    for node in range(n):
+        if not seen[node]:
+            walk(node, -1)
+    return out</code></pre></div>
+<p>Number the nodes in the order you reach them. For each one, <code>low</code> is the earliest node reachable from below without using the link you came by. If a child can't reach above itself, the link to it is a bridge.</p>
+<h4>Choosing a shortest-path method</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Edges</th><th scope="col">Use</th><th scope="col">Cost</th></tr></thead><tbody>
+<tr><td>All cost the same</td><td data-l="Use">BFS</td><td data-l="Cost">V + E</td></tr>
+<tr><td>Cost 0 or 1</td><td data-l="Use">BFS with a double-ended queue: 0 goes in front, 1 at the back</td><td data-l="Cost">V + E</td></tr>
+<tr><td>Any cost, none negative</td><td data-l="Use">Dijkstra</td><td data-l="Cost">E log V</td></tr>
+<tr><td>One target and a good guess of the distance left</td><td data-l="Use">A*: Dijkstra ordered by distance so far plus the guess. The guess must never be too high</td><td data-l="Cost">Usually far less</td></tr>
+<tr><td>Negative costs, or a limit on edges</td><td data-l="Use">Bellman-Ford</td><td data-l="Cost">V × E</td></tr>
+<tr><td>Between all pairs, few nodes</td><td data-l="Use">Floyd-Warshall</td><td data-l="Cost">V³</td></tr>
+<tr><td>No cycles</td><td data-l="Use">Topological order, then one pass</td><td data-l="Cost">V + E</td></tr>
+</tbody></table></div>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you find groups of services that all depend on each other in a circle?</summary><div>Those are strongly connected components: groups in which every node can reach every other. Tarjan's algorithm finds them in one depth-first pass with the same idea as bridges. Any group larger than one is a cycle. Collapse each group into one node and what's left has no cycles, so you can order it.</div></details>
+<details><summary>Dijkstra is too slow on your graph. What can you do?</summary><div>Stop as soon as the target leaves the heap. Search from both ends at once. If you can estimate the distance left, use A*. If the graph rarely changes and is queried often, prepare it in advance with shortcuts, as map services do.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Given 0-1 costs on a grid (0 to follow the arrow in a cell, 1 to change it), find the cheapest path from corner to corner with a double-ended queue.</p></aside>

@@ -1,0 +1,33 @@
+title: URL shortener
+about: Short codes, hot links and counting clicks
+level: Core
+---
+<p><strong>Requirements:</strong> turn a long address into a short one, and redirect quickly. Optional extras: a custom name, an expiry date and click counts. 100 million new links a month and 10 billion redirects, so 100 reads for each write. Redirects take under 50 ms at p99.</p>
+<p><strong>Estimates:</strong> about 40 new links a second and 4,000 redirects, 20,000 at peak. In five years that's 6 billion links. At 500 bytes each, 3 TB.</p>
+<h4>Making the short code</h4>
+<p>Seven characters from a–z, A–Z and 0–9 give 62⁷, about 3.5 trillion codes. That's plenty. There are three ways to choose one:</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Way</th><th scope="col">Good</th><th scope="col">Bad</th></tr></thead><tbody>
+<tr><td>Hash the address, keep 7 characters</td><td data-l="Good">The same address gives the same code</td><td data-l="Bad">Two addresses can collide, so check and try again</td></tr>
+<tr><td>Count up, and encode the number</td><td data-l="Good">Never collides</td><td data-l="Bad">The next code is easy to guess. One counter is a bottleneck, so give each server a block of numbers</td></tr>
+<tr><td>Prepare random codes in advance</td><td data-l="Good">Hard to guess, and no check when a link is created</td><td data-l="Bad">One more service to run</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>API sketch</span></div><pre data-lang="text" tabindex="0"><code>POST /links {long_url, alias?, expires_at?} -&gt; {short: "https://sho.rt/aZ3kP9q"}
+GET  /{code} -&gt; 301 or 302 redirect
+
+Table links: code (PK), long_url, user_id, created_at, expires_at
+Store: a key-value store (DynamoDB / Cassandra) or sharded Postgres by code</code></pre></div>
+<h4>Reading is the part that matters</h4>
+<p>A click goes from the <abbr title="content delivery network: copies of your files near users">CDN</abbr> to a load balancer, to the redirect service, to a Redis cache, and only then to the database. A small share of links gets most of the clicks, so nearly every request ends at the cache.</p>
+<p><strong>301 or 302?</strong> A browser remembers a 301. That's less load for you, but you never see that person's later clicks. A 302 comes back to you every time. Choose 302 if you count clicks.</p>
+<h4>Counting clicks</h4>
+<p>Don't write to the database for each click. Send an event to a log such as Kafka, add them up in a stream job, and store the totals in a database made for analytics.</p>
+<h4>Details they ask about</h4>
+<ul>
+<li><strong>Custom names:</strong> insert only if the name is free, in one step.</li>
+<li><strong>Expiry:</strong> check the date when somebody clicks, and let the database delete old rows later.</li>
+<li><strong>Abuse:</strong> limit how many links one person can create, and check addresses against lists of dangerous sites.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>A short link goes viral: 200,000 requests a second for one key. What breaks?</summary><div>The cache node that holds that key. Keep the hottest links in each server's own memory for a few seconds, copy hot keys to several cache nodes, and let the CDN answer the redirect at the edge. Count clicks from edge logs so analytics don't need a call to your origin.</div></details>
+<details><summary>Why not just use an auto-increment ID?</summary><div>It works at the start and it's simple. The drawbacks are that anyone can count your links or walk through them, and one database hands out every ID. Give servers blocks of a thousand IDs to fix the second, and scramble the number with a reversible permutation before encoding to fix the first.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Redraw the design from memory in 20 minutes, then answer the follow-up: what changes if links must work in five regions?</p></aside>

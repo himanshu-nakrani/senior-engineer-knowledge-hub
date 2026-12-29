@@ -1,0 +1,69 @@
+title: ML coding from scratch
+about: Logistic regression, k-means and nearest neighbours in NumPy
+level: AI
+asked: Classical ML came up in 18 of 59 AI interview reports
+---
+<p>"Implement k-means." "Write logistic regression without a library." These rounds last 30 to 45 minutes and test three things: whether you know what the algorithm does, whether you can write array code without slow loops, and whether you check shapes as you go. Write the shape of each array in a comment. Interviewers notice.</p>
+<p>All the code here was run and compared with scikit-learn; the results match.</p>
+<h4>Logistic regression</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+def fit_logistic(X, y, lr=0.5, steps=3000, l2=0.0):
+    """X: (n, d), scaled. y: 0 or 1."""
+    n, d = X.shape
+    w, b = np.zeros(d), 0.0
+    for _ in range(steps):
+        p = 1 / (1 + np.exp(-(X @ w + b)))
+        err = p - y                                   # gradient of the loss at the score
+        w -= lr * (X.T @ err / n + l2 * w)            # (d, n) @ (n,) -&gt; (d,)
+        b -= lr * err.mean()                          # don't regularise the bias
+    return w, b
+
+def log_loss(X, y, w, b):
+    z = X @ w + b
+    return np.mean(np.logaddexp(0, z) - y * z)        # stable: never computes log(0)</code></pre></div>
+<p>The line to understand is <code>err = p - y</code>. For cross-entropy with a sigmoid, the derivative at the score is just the prediction minus the label, and linear regression has exactly the same form. </p>
+<p><strong>Follow-ups:</strong> Why scale the features? Otherwise one learning rate can't suit them all. What does L2 do? It pulls weights towards zero. How do you extend it to many classes? Softmax, with the same <code>p - y</code>.</p>
+<h4>k-means</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+def distances(X, C):                                  # (n, d), (k, d) -&gt; (n, k), squared
+    return ((X[:, None] - C[None]) ** 2).sum(-1)
+
+def kmeans(X, k, steps=100, seed=0):
+    rng = np.random.default_rng(seed)
+    C = X[[rng.integers(len(X))]]
+    while len(C) &lt; k:                                 # k-means++: start far from the others
+        d = distances(X, C).min(1)
+        C = np.vstack([C, X[rng.choice(len(X), p=d / d.sum())]])
+    for _ in range(steps):
+        label = distances(X, C).argmin(1)
+        new = np.array([X[label == j].mean(0) if (label == j).any() else C[j]
+                        for j in range(k)])
+        if np.allclose(new, C):
+            break
+        C = new
+    return C, label</code></pre></div>
+<p><strong>Follow-ups:</strong> it always converges, but to a local best, so run it from several starts. Each pass costs n × k × d. Choose k by looking at the drop in distance, the silhouette score, or what the clusters are for. And scale the features, or the one with the largest unit decides everything.</p>
+<h4>k nearest neighbours, without a loop</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+def knn_predict(X_train, y_train, X, k=5):
+    # |a - b|^2 = |a|^2 + |b|^2 - 2ab, so there's no Python loop over pairs
+    d = (X ** 2).sum(1)[:, None] + (X_train ** 2).sum(1) - 2 * X @ X_train.T
+    near = np.argpartition(d, k - 1, axis=1)[:, :k]   # the k nearest, in no order
+    return np.array([np.bincount(row).argmax() for row in y_train[near]])</code></pre></div>
+<p>The trick on the first line comes up often: expand the square, and all the pairwise distances become one matrix multiplication. Vector search does the same. See <a href="#vector-search-depth">vector search in depth</a> for what to do when there are too many points.</p>
+<h4>How to run the round</h4>
+<ol>
+<li>Say the idea in two sentences and write the loss or the update rule first.</li>
+<li>Make a tiny example where you know the answer: two obvious clusters, or a line with no noise.</li>
+<li>Write the plain version, then remove loops.</li>
+<li>Name the edge cases: an empty cluster, a constant column, ties, one class only.</li>
+<li>Finish with cost and what you'd use in real life.</li>
+</ol>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Your logistic regression's loss becomes nan. What are the likely causes?</summary><div>Taking the log of zero, or an overflow in the exponential. Both come from very large scores, usually because the features aren't scaled or the learning rate is too high. Compute the loss from the score directly with <code>logaddexp</code>, as above, scale the inputs, and lower the rate. If the classes can be separated perfectly, the weights grow forever, so add some L2.</div></details>
+<details><summary>k-means gives different clusters each time you run it. Is that a bug?</summary><div>No. It finds a local best that depends on the starting centres. Use k-means++ for the start, run it about ten times and keep the lowest total distance. If the results still differ a lot, that tells you something: the data may not have clear clusters at this k.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>From an empty file, write k-means in 20 minutes with a test on four blobs. Then remove any loop over points.</p></aside>

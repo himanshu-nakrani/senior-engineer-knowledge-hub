@@ -1,0 +1,22 @@
+title: Probability, statistics and A/B testing
+about: Sample sizes, p-values and the traps in both
+level: AI
+---
+<ul>
+<li><strong>Distributions:</strong> Bernoulli (one yes/no), binomial (count of yeses), normal, Poisson (event counts per time), uniform, categorical (a model's next-token distribution).</li>
+<li><strong>Expectation and variance;</strong> standard deviation; the central limit theorem (averages of many samples are roughly normal), which is why confidence intervals work.</li>
+<li><strong>Bayes' rule:</strong> <code>P(A|B) = P(B|A)·P(A) / P(B)</code>. Classic trap: a 99%-accurate test for a 1-in-1000 disease gives mostly false positives, because the base rate is tiny.</li>
+<li><strong>Maximum likelihood:</strong> choose parameters that make the observed data most probable. Minimising cross-entropy loss is maximum likelihood for classifiers and language models.</li>
+<li><strong>Information theory:</strong> entropy measures uncertainty. Cross-entropy is the cost of believing q when the truth is p. <abbr title="Kullback–Leibler">KL</abbr> divergence is how far q is from p, and <abbr title="reinforcement learning from human feedback">RLHF</abbr> uses it to keep a tuned model near the original. Perplexity is exp(average cross-entropy per token).</li>
+</ul>
+<h4>A/B testing in practice</h4>
+<ol><li>Choose one primary metric and a minimum effect worth detecting before starting.</li><li>Compute sample size from baseline rate, effect size, significance (usually 5%) and power (usually 80%).</li><li>Randomise by user, not request. Run full weeks to cover weekly patterns.</li><li>Don't stop early when it "looks significant" (peeking inflates false positives).</li><li>Check guardrail metrics (latency, errors, revenue) and sample ratio mismatch (are groups the expected size?).</li></ol>
+<h4>How many users does your test need?</h4>
+<p>A handy approximation for 5% significance and 80% power: <strong>n per group ≈ 16 × p(1 − p) / δ²</strong>, where p is the current rate and δ is the change you want to detect. With a 4% conversion rate and a hoped-for rise to 4.4%, that's 16 × 0.04 × 0.96 / 0.004² = 38,400 users per group. To detect half that change you need four times as many. Do this sum before building the feature: if you get 2,000 visitors a week, this test can't answer your question.</p>
+<h4>Bayes, with a real table</h4>
+<p>Of 100,000 people, 100 have the condition. A 99%-accurate test finds 99 of them, and wrongly flags 1% of the other 99,900, which is 999. So 1,098 people test positive and only 99 are ill: 9%. Fraud alerts, security alarms and content filters all behave like this when the thing they look for is rare.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>What is a p-value?</summary><div>The probability of seeing a result at least this extreme if there were truly no effect. It's not the probability that the effect is real. A p-value under 0.05 means the result would be surprising under "no effect".</div></details>
+<details><summary>You ran 20 metrics and one is significant at 5%. Do you ship?</summary><div>No. With 20 independent metrics and no real effect at all, the chance of at least one false alarm is 1 − 0.95²⁰, about 64%. Judge the experiment by the primary metric you chose beforehand. Treat the surprise as a hypothesis for a new test, or correct for the number of comparisons.</div></details>
+<details><summary>When can't you use an ordinary A/B test?</summary><div>When users affect each other: marketplaces, social features, shared stock. Treating one group changes the other's experience. Randomise by city, time slot or cluster of friends instead. If you can't randomise at all, compare trends before and after against a similar group that didn't get the change, and be open about how much weaker that evidence is.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Work out by hand the chance that a positive result is real for a 99%-accurate test and a 1-in-1,000 condition. You should get about 9%.</p></aside>

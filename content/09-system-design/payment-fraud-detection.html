@@ -1,0 +1,30 @@
+title: Payment fraud detection
+about: Late labels, unequal mistakes and an opponent
+level: AI
+---
+<p><strong>The decision:</strong> for each card payment, approve, ask for extra proof, or block, within 100 ms. <strong>Scale:</strong> 50 million payments a day, 580 a second on average and 3,000 at peak. About 0.1% are fraud, so 50,000 a day.</p>
+<h4>Mistakes cost different amounts</h4>
+<p>Missing a fraud costs the amount. Blocking a good customer costs the sale and maybe the customer. So the threshold depends on the payment. If the calibrated chance of fraud is p, block when p × amount is more than (1 − p) × the cost of annoying someone. Asking for extra proof is the useful middle: it costs a little for honest people and stops most thieves.</p>
+<h4>Labels are late, and shaped by you</h4>
+<ul>
+<li>A chargeback arrives weeks later. Train only on payments old enough, or recent fraud looks innocent.</li>
+<li>You never learn what a blocked payment would have been. Let a very small random share of low-value ones through, so you can measure.</li>
+<li>"Fraud" includes people who forgot what they bought. Clean labels are worth more than a cleverer model.</li>
+</ul>
+<h4>Features</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Kind</th><th scope="col">Example</th><th scope="col">From</th></tr></thead><tbody>
+<tr><td>The payment itself</td><td data-l="Example">Amount, shop type, country, new device?</td><td data-l="From">The request</td></tr>
+<tr><td>Speed</td><td data-l="Example">Payments with this card in the last 1, 10 and 60 minutes</td><td data-l="From">Stream job writing to a fast store</td></tr>
+<tr><td>Compared with normal</td><td data-l="Example">Amount ÷ this customer's usual amount</td><td data-l="From">Nightly job</td></tr>
+<tr><td>Connections</td><td data-l="Example">How many cards has this device used? Has any been fraudulent?</td><td data-l="From">A graph, updated continuously</td></tr>
+</tbody></table></div>
+<p>The speed features are often the most useful and the hardest to get right. Log their values as they were at the decision, and train on the log, so training and serving can't differ.</p>
+<h4>Model and serving</h4>
+<p>Rules first, for what must always be blocked and for reacting within minutes to a new attack. Then gradient boosting: quick, strong on tables, and explainable. A network over the customer's sequence of payments can come later, as one more feature. Of the 100 ms: 30 to collect features, 10 for the model, the rest for the network. If the feature store is slow, fall back to rules with stricter limits.</p>
+<h4>The opponent is watching</h4>
+<p>Fraud changes because you stop it. Watch the share approved, challenged and blocked every hour, by shop type and country. Retrain weekly or more often. Keep a second model running silently on the same traffic. Look for sudden groups of similar payments, since a new attack appears there before it appears in any label.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Your model catches 90% of fraud. The business says it blocks too many people. What do you do?</summary><div>Agree on numbers first: how many good payments are blocked a day, and what are they worth? Look at where they are; it's often one group, such as travellers or first purchases. Send that group to extra proof instead of blocking. Then show the curve, fraud lost against customers blocked, and let the business choose the point. It isn't a technical decision.</div></details>
+<details><summary>How do you test a new fraud model safely?</summary><div>First on past data, split by time, with labels that have had time to arrive. Then silently on live traffic: compare decisions, and have people look at the ones that differ. Then on 1% of traffic, watching approvals at once and fraud weeks later. Because the true answer is slow, agree on early signals, such as how many people fail the extra proof.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Explain how you'd compute "payments with this card in the last 10 minutes", correct to the second, for 3,000 payments a second. Then say what the model gets if that store is down.</p></aside>

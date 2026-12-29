@@ -1,0 +1,28 @@
+title: Inference and decoding
+about: KV cache, sampling and what you pay for
+level: AI
+asked: Inference came up in 6 of 59 AI interview reports
+---
+<ul>
+<li><strong>Prefill</strong> processes the whole prompt in parallel (compute-bound) and sets <em>time to first token</em>. <strong>Decode</strong> generates one token at a time (memory-bandwidth-bound) and sets <em>tokens per second</em>.</li>
+<li><strong><abbr title="key-value">KV</abbr> cache:</strong> stores each layer's keys and values for past tokens so they aren't recomputed. Size ≈ 2 × layers × KV heads × head dim × sequence length × bytes per value. For a large model with long context this is gigabytes per request.</li>
+<li><strong>Greedy</strong> picks the most likely token: deterministic, can be repetitive. <strong>Temperature</strong> divides logits before softmax: below 1 sharpens, above 1 flattens. <strong>Top-k</strong> keeps the k most likely tokens; <strong>top-p</strong> (nucleus) keeps the smallest set whose probability sums to p.</li>
+<li>Use temperature 0 or low for extraction, classification and code; higher for brainstorming and creative writing. Even at 0, outputs can vary slightly due to batching and floating-point effects. Some reasoning models fix or ignore temperature, so check the docs.</li>
+<li><strong>Log-probabilities</strong> give a rough confidence signal per token; useful for classification confidence and detecting uncertainty.</li>
+<li><strong>Structured output / constrained decoding:</strong> restricts token choices to those valid under a JSON schema or grammar, so output always parses.</li>
+<li><strong>Stop sequences</strong> and <strong>max tokens</strong> bound cost and length.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import torch
+def sample(logits, temperature=0.8, top_p=0.95):
+    probs = torch.softmax(logits / temperature, dim=-1)
+    sorted_p, idx = probs.sort(descending=True)
+    keep = sorted_p.cumsum(-1) - sorted_p &lt; top_p      # smallest set reaching top_p
+    sorted_p = sorted_p * keep
+    choice = torch.multinomial(sorted_p / sorted_p.sum(), 1)
+    return idx[choice]</code></pre></div>
+<h4>Why generation speed is about memory, not maths</h4>
+<p>To produce one token, the GPU reads every active weight once. An 8B model in 16-bit is 16 GB. A GPU that reads 3.3 TB of memory a second can therefore do at most 3,300 ÷ 16 ≈ 206 tokens a second for a single conversation, whatever its compute power. In 4-bit the weights are 4 GB and the ceiling is about 800. Batching helps because one read of the weights serves every request in the batch.</p>
+<p>This one calculation explains three things. Quantising speeds up decoding. Mixture-of-experts models are quick for their size, because fewer weights are read. And serving one user at a time wastes a GPU.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>Time to first token is fine, but the text appears slowly. What do you change?</summary><div>Decoding is the bottleneck, so reduce bytes read per token: quantise, use a smaller or mixture-of-experts model, or add speculative decoding. Check whether batches are too large, since each request slows as more join. More compute for prefill won't help.</div></details>
+<details><summary>Time to first token is slow, but then it flows. What do you change?</summary><div>Prefill or queueing. Shorten the prompt, turn on prefix caching for the shared part, and check how long requests wait before they start. A single 100,000-token prompt can hold up everyone else, so split prefill into chunks or run prefill and decoding on separate machines.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Calculate the KV cache for one 32,000-token request on a model with 32 layers, 8 KV heads and a head size of 128, at 2 bytes a value. You should get about 4 GB.</p></aside>

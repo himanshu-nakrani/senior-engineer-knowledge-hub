@@ -1,0 +1,51 @@
+title: Working with model APIs
+about: Messages, streaming, caching, retries and cost
+level: AI
+---
+<ul>
+<li><strong>Messages:</strong> a system prompt (role, rules, context) plus alternating user and assistant turns. The model is stateless: you resend the conversation each call.</li>
+<li><strong>Limits:</strong> context window (input + output tokens), max output tokens, rate limits (requests and tokens per minute). Handle 429 and 5xx with backoff.</li>
+<li><strong>Streaming</strong> sends tokens as they're generated (usually Server-Sent Events). Users perceive speed by time to first token.</li>
+<li><strong>Cost</strong> = input tokens × input price + output tokens × output price. Output tokens usually cost several times more. Long system prompts repeated on every call add up.</li>
+<li><strong>Prompt caching:</strong> providers can cache a long, unchanging prompt prefix (system prompt, documents, tool definitions) so repeated calls are cheaper and faster. Put stable content first, variable content last.</li>
+<li><strong>Batch APIs</strong> process large offline jobs at a discount with slower turnaround.</li>
+<li><strong>Choosing a model:</strong> run your eval set on 2–3 candidates (a frontier model, a mid-size model, a small fast model) and compare quality, latency and cost. Use the smallest model that passes.</li>
+<li><strong>Open-weight models</strong> (Llama, Qwen, Mistral, Gemma, DeepSeek families) can be self-hosted for data control, customisation or cost at very high volume, at the price of running GPUs yourself.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import asyncio, random
+
+class LLM:
+    """Thin wrapper so the rest of the app doesn't depend on one provider's SDK."""
+    def __init__(self, client, model): self.client, self.model = client, model
+
+    async def chat(self, system, messages, max_tokens=1024, temperature=0.2, retries=5):
+        for attempt in range(retries):
+            try:
+                resp = await self.client.generate(model=self.model, system=system,
+                    messages=messages, max_tokens=max_tokens, temperature=temperature)
+                # cost tracking
+                log_usage(self.model, resp.input_tokens, resp.output_tokens)
+                return resp.text
+            except (RateLimited, ServerError):
+                if attempt == retries - 1: raise        # give up loudly, never return None
+                # backoff + jitter
+                await asyncio.sleep(min(30, 2 ** attempt) + random.random())
+
+sem = asyncio.Semaphore(8)                      # stay under the rate limit
+async def classify(llm, ticket):
+    async with sem:
+        return await llm.chat(SYSTEM, [{"role": "user", "content": ticket}], max_tokens=10)
+
+results = await asyncio.gather(*(classify(llm, t) for t in tickets))</code></pre></div>
+<h4>Errors worth handling differently</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">What you see</th><th scope="col">What it means</th><th scope="col">What to do</th></tr></thead><tbody>
+<tr><td data-h="What you see">429</td><td data-l="What it means">Over your rate limit</td><td data-l="What to do">Wait as long as the header says; send fewer at once</td></tr>
+<tr><td>5xx or "overloaded"</td><td data-l="What it means">The provider is struggling</td><td data-l="What to do">Back off with jitter, then fall back to another model</td></tr>
+<tr><td>400, context too long</td><td data-l="What it means">Too many tokens</td><td data-l="What to do">Never retry unchanged; trim or summarise</td></tr>
+<tr><td>Stopped at the token limit</td><td data-l="What it means">The answer was cut off</td><td data-l="What to do">Check the stop reason every time; half a JSON object still looks like success</td></tr>
+<tr><td>Refusal</td><td data-l="What it means">A safety decision</td><td data-l="What to do">Show a clear message; don't loop</td></tr>
+</tbody></table></div>
+<h4>Token budgets add up quietly</h4>
+<p>In a 20-turn chat you resend the whole history every turn. If each turn adds 500 tokens, the total input over the conversation isn't 10,000 tokens but 500 × (1 + 2 + … + 20) = 105,000. Prompt caching makes most of that cheap, but only if the beginning stays byte-for-byte the same. A timestamp at the top of the system prompt ruins it.</p><h4>Interview question</h4><div class="qa">
+<details><summary>How do you make a model call safe to retry?</summary><div>Generating text twice does no harm, but acting on it twice might. Keep the call separate from the effect: save the model's decision under a request ID, then carry out the action with an idempotency key. If you crash between the two, the retry finds the saved decision and doesn't ask again.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Build the wrapper against a real provider, log tokens and cost for 20 calls, and predict the bill for 100,000.</p></aside>

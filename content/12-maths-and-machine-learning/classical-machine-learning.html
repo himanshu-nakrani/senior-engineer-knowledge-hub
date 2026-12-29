@@ -1,0 +1,56 @@
+title: Classical machine learning
+about: Which model when, and the fundamentals they probe
+level: AI
+asked: Classical ML came up in 18 of 59 AI interview reports
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Model</th><th scope="col">How it works</th><th scope="col">Use when</th></tr></thead><tbody>
+<tr><td>Linear regression</td><td data-l="How it works">Weighted sum of features, minimise squared error</td><td data-l="Use when">Baselines, interpretable numeric prediction</td></tr>
+<tr><td>Logistic regression</td><td data-l="How it works">Linear score passed through a sigmoid to a probability</td><td data-l="Use when">Fast, calibrated binary classification; text with TF-IDF</td></tr>
+<tr><td>Decision tree</td><td data-l="How it works">Splits on features to reduce impurity (Gini, entropy)</td><td data-l="Use when">Interpretable rules; base for ensembles</td></tr>
+<tr><td>Random forest</td><td data-l="How it works">Many trees on bootstrapped data and random features, averaged</td><td data-l="Use when">Strong default with little tuning</td></tr>
+<tr><td>Gradient boosting (XGBoost, LightGBM, CatBoost)</td><td data-l="How it works">Trees added one by one, each fixing the last one's errors</td><td data-l="Use when">Best on most tabular data; wins many competitions</td></tr>
+<tr><td>k-nearest neighbours</td><td data-l="How it works">Predict from the closest training points</td><td data-l="Use when">Small data, similarity problems</td></tr>
+<tr><td><abbr title="support vector machine">SVM</abbr></td><td data-l="How it works">Maximum-margin boundary, kernels for non-linear</td><td data-l="Use when">Medium-size, high-dimensional data</td></tr>
+<tr><td>Naive Bayes</td><td data-l="How it works">Bayes' rule assuming independent features</td><td data-l="Use when">Fast text baselines (spam)</td></tr>
+<tr><td>k-means</td><td data-l="How it works">Assign to nearest centroid, move centroids, repeat</td><td data-l="Use when">Clustering, segmenting users</td></tr>
+<tr><td><abbr title="principal component analysis">PCA</abbr></td><td data-l="How it works">Project onto directions of most variance</td><td data-l="Use when">Compression, visualisation, de-noising</td></tr>
+</tbody></table></div>
+<h4>Fundamentals interviewers probe</h4>
+<ul>
+<li><strong>Bias-variance:</strong> high bias = too simple, underfits (bad train and test). High variance = too flexible, overfits (good train, bad test). Fix underfitting with more features or capacity; overfitting with more data, regularisation (L1 makes weights sparse, L2 shrinks them), dropout, early stopping, simpler models.</li>
+<li><strong>Splits:</strong> train / validation / test. Tune on validation; touch test once. For time series, split by time; for users, split by user so the same person isn't in both.</li>
+<li><strong>Data leakage:</strong> information from the future or the label sneaks into features (e.g. "refund_issued" used to predict fraud). Leads to great offline numbers and failure in production.</li>
+<li><strong>Class imbalance:</strong> 1% fraud means 99% accuracy by predicting "never fraud". Use precision, recall, PR-AUC; reweight classes or resample; tune the decision threshold.</li>
+<li><strong>Feature engineering:</strong> scaling for distance-based models, one-hot or target encoding for categories, date parts, aggregates over windows, text features.</li>
+</ul>
+<h4>Metrics</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Metric</th><th scope="col">Meaning</th><th scope="col">Use when</th></tr></thead><tbody>
+<tr><td>Precision</td><td data-l="Meaning">Of predicted positives, how many are right: TP/(TP+FP)</td><td data-l="Use when">False alarms are costly (spam blocking)</td></tr>
+<tr><td>Recall</td><td data-l="Meaning">Of real positives, how many we caught: TP/(TP+FN)</td><td data-l="Use when">Misses are costly (fraud, cancer screening)</td></tr>
+<tr><td>F1</td><td data-l="Meaning">Harmonic mean of precision and recall</td><td data-l="Use when">One number balancing both</td></tr>
+<tr><td>ROC-AUC</td><td data-l="Meaning">Ranking quality across thresholds</td><td data-l="Use when">Balanced classes</td></tr>
+<tr><td>PR-AUC</td><td data-l="Meaning">Precision-recall trade-off across thresholds</td><td data-l="Use when">Imbalanced classes</td></tr>
+<tr><td><abbr title="root mean squared error">RMSE</abbr> / <abbr title="mean absolute error">MAE</abbr></td><td data-l="Meaning">Regression error; RMSE punishes big misses more</td><td data-l="Use when">Numeric prediction</td></tr>
+<tr><td>Calibration</td><td data-l="Meaning">Do predicted 70% events happen 70% of the time?</td><td data-l="Use when">Probabilities drive decisions</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report, roc_auc_score
+import lightgbm as lgb
+
+X_rest, Xte, y_rest, yte = train_test_split(X, y, test_size=0.2, stratify=y, random_state=0)
+Xtr, Xval, ytr, yval = train_test_split(X_rest, y_rest, test_size=0.2,
+                                        stratify=y_rest, random_state=0)
+model = lgb.LGBMClassifier(n_estimators=2000, learning_rate=0.05)
+model.fit(Xtr, ytr, eval_set=[(Xval, yval)],        # tune on validation, never on test
+          callbacks=[lgb.early_stopping(50)])
+p = model.predict_proba(Xte)[:, 1]
+print(roc_auc_score(yte, p)); print(classification_report(yte, p &gt; 0.5))</code></pre></div>
+<h4>Tuning gradient boosting without guessing</h4>
+<ol><li>Fix a small learning rate (0.05) and let early stopping on a validation set choose the number of trees.</li><li>Control tree size next (<code>num_leaves</code> or <code>max_depth</code>, and the minimum rows per leaf). This matters most for overfitting.</li><li>Then sample rows and columns (0.7–0.9) for variety.</li><li>Lower the learning rate at the end for a small extra gain.</li></ol>
+<h4>Choosing a threshold is a business decision</h4>
+<p>Say a missed fraud costs ₹5,000 and checking a good customer costs ₹100. If the model's probabilities are calibrated, flag a transaction when p × 5,000 &gt; (1 − p) × 100, which is p above about 2%. The default of 50% would be badly wrong. Recalculate whenever the costs change; you don't need to retrain.</p><p>To go deeper: <a href="#trees-boosting-from-inside">how trees and boosting work</a>, <a href="#measuring-model-properly">measuring a model properly</a>, and <a href="#ml-coding-from-scratch">writing the algorithms yourself</a>.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>When would you pick gradient boosting over an LLM?</summary><div>Structured tabular data (transactions, user features), when you need millisecond latency, low cost per prediction, calibrated probabilities and explainability. LLMs shine on unstructured text, images and reasoning, not on predicting churn from 40 numeric columns.</div></details>
+<details><summary>Your model has 0.95 AUC offline and does badly in production. What are the likely reasons?</summary><div>Leakage first: a feature that knows the future or is filled in after the event. Then a random split where you needed a split by time. Then features computed differently in training and serving. Then a real change in the population. Log the features you serve, recompute them offline for the same moment, and compare the two row by row.</div></details>
+<details><summary>Random forest or gradient boosting: what's really different?</summary><div>A forest builds deep trees independently and averages them, which reduces variance; it's hard to get wrong. Boosting builds shallow trees in sequence, each correcting the last, which reduces bias; it's usually more accurate and easier to overfit. Adding trees never harms a forest, but it eventually harms boosting.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Train logistic regression and gradient boosting on the same public dataset, compare PR-AUC, and find one feature that would leak the label.</p></aside>

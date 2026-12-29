@@ -1,0 +1,61 @@
+title: Docker and Kubernetes
+about: Small images, probes, limits and rollouts
+level: Core to senior
+---
+<div class="code"><div><span>Dockerfile</span></div><pre data-lang="docker" tabindex="0"><code># Multi-stage Dockerfile for a Python API
+FROM python:3.14-slim AS build
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN pip install uv &amp;&amp; uv sync --frozen --no-dev --no-install-project
+COPY src ./src
+
+FROM python:3.14-slim
+WORKDIR /app
+RUN useradd -m app
+COPY --from=build /app /app
+USER app                                   # don't run as root
+ENV PATH="/app/.venv/bin:$PATH"
+EXPOSE 8000
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]</code></pre></div>
+<p>Order layers from least to most frequently changed so builds reuse the cache. Keep images small (slim or distroless bases) and scan them for vulnerabilities.</p>
+<h4>Kubernetes concepts</h4>
+<ul>
+<li><strong>Pod:</strong> one or more containers scheduled together. <strong>Deployment:</strong> keeps N replicas running and does rolling updates. <strong>Service:</strong> stable virtual IP and DNS name in front of pods. <strong>Ingress or Gateway API:</strong> HTTP routing from outside. Prefer the Gateway API for new work. The widely used ingress-nginx controller was retired in March 2026.</li>
+<li><strong>ConfigMap and Secret</strong> for config. <strong>StatefulSet</strong> for stable identity and storage (databases). <strong>Job / CronJob</strong> for batch work. <strong>DaemonSet</strong> for one pod per node (log agents).</li>
+<li><strong>Probes:</strong> readiness (send traffic only when ready), liveness (restart if stuck), startup (slow-starting apps such as model loading).</li>
+<li><strong>Resources:</strong> requests (what the scheduler reserves) and limits (hard caps). A container that goes over its memory limit is killed, and you'll see <code>OOMKilled</code>.</li>
+<li><strong>Autoscaling:</strong> Horizontal Pod Autoscaler on CPU or custom metrics (queue length, requests in flight); cluster autoscaler adds nodes. For GPUs, scale on queue depth or GPU utilisation.</li>
+</ul>
+<div class="code"><div><span>YAML</span></div><pre data-lang="yaml" tabindex="0"><code>apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      containers:
+      - name: api
+        image: registry.example.com/api:1.4.2
+        ports: [{ containerPort: 8000 }]
+        resources:
+          requests: { cpu: "250m", memory: "256Mi" }
+          limits:   { memory: "512Mi" }
+        readinessProbe: { httpGet: { path: /healthz, port: 8000 } }</code></pre></div>
+<h4>What happens when you apply a Deployment</h4>
+<ol>
+<li>The API server checks the object and stores it in etcd. Nothing is running yet.</li>
+<li>The deployment controller creates a ReplicaSet, which creates pods with no node assigned.</li>
+<li>The scheduler gives each pod a node with enough free <em>requested</em> CPU and memory.</li>
+<li>The kubelet on that node pulls the image, starts the containers and runs the probes.</li>
+<li>Once a pod is ready, it's added to the Service's endpoints and starts receiving traffic.</li>
+</ol>
+<p>Each piece loops forever, comparing what you asked for with what exists. That's why Kubernetes repairs itself, and why deleting a pod by hand just brings back a new one.</p>
+<h4>Shutting down without dropping requests</h4>
+<p>When a pod is removed, two things start together: it's taken out of the endpoints, and it receives SIGTERM. For a moment it still gets new traffic. So after SIGTERM, keep serving for a few seconds; a short <code>preStop</code> sleep does it. Then stop accepting requests, finish the ones in progress, and exit. You have 30 seconds by default before SIGKILL arrives.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>A pod keeps restarting. How do you investigate?</summary><div><code>kubectl describe pod</code> for events (OOMKilled, failed probes, image pull errors), <code>kubectl logs --previous</code> for the crashed container's logs, check the exit code (137 = killed, often memory), and check whether the liveness probe is too aggressive for the startup time.</div></details>
+<details><summary>Should you set CPU limits?</summary><div>Always set requests, since scheduling and fair sharing rely on them. Limits cap a container even when the node is idle, which shows up as random latency (throttling). Many teams set memory limits equal to requests, because memory can't be shared gracefully, and leave out CPU limits for latency-sensitive services. On a shared cluster with untrusted tenants, use both.</div></details>
+<details><summary>Requests fail for a few seconds on every deploy. Why?</summary><div>Either new pods get traffic before they can serve (missing or careless readiness probe), or old pods stop while still receiving it (no graceful shutdown). Check that the app is process 1 or that signals are passed on: if a shell script starts your app, it may never see SIGTERM.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Deploy a small API to a local cluster (kind or minikube), break its readiness probe, and explain what <code>kubectl describe pod</code> shows.</p></aside>

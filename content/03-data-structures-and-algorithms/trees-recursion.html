@@ -1,0 +1,47 @@
+title: Trees and recursion
+about: What a node needs from its children, and what it passes up
+level: Core
+---
+<p>Most tree problems are a <abbr title="depth-first search">DFS</abbr> that returns something from each subtree and combines it. Ask: what does each node need from its children, and what does it pass up?</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Diameter of a binary tree: pass up height, track best path through each node
+def diameter(root):
+    best = 0
+    def h(node):
+        nonlocal best
+        if not node: return 0
+        l, r = h(node.left), h(node.right)
+        best = max(best, l + r)
+        return 1 + max(l, r)
+    h(root); return best
+
+# Level-order traversal (BFS)
+from collections import deque
+def levels(root):
+    out, q = [], deque([root] if root else [])
+    while q:
+        level = [ ]
+        for _ in range(len(q)):
+            n = q.popleft(); level.append(n.val)
+            if n.left: q.append(n.left)
+            if n.right: q.append(n.right)
+        out.append(level)
+    return out</code></pre></div>
+<ul><li><strong><abbr title="binary search tree">BST</abbr> property:</strong> in-order traversal is sorted. Validate with min/max bounds, not just parent comparison.</li><li><strong>Lowest common ancestor:</strong> return the node if it matches; if both sides return non-null, this node is the LCA.</li><li><strong>Serialise / deserialise:</strong> pre-order with null markers.</li></ul>
+<h4>Lowest common ancestor and an iterative traversal</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def lca(root, p, q):
+    if root is None or root is p or root is q: return root
+    left, right = lca(root.left, p, q), lca(root.right, p, q)
+    return root if left and right else left or right
+
+def inorder(root):                       # iterative: safe on very deep trees
+    out, st, node = [], [], root
+    while st or node:
+        while node: st.append(node); node = node.left
+        node = st.pop(); out.append(node.val); node = node.right
+    return out</code></pre></div>
+<h4>Two questions that structure any tree problem</h4>
+<ol><li><strong>Does information flow up or down?</strong> Heights, sums and "is it balanced" flow up as return values. Depth, the path so far and allowed ranges flow down as parameters.</li><li><strong>Is the answer the return value, or something you notice on the way?</strong> In maximum path sum, each call returns the best downward path, but the best overall path may bend at a node, so you record it separately.</li></ol><p><strong>Practise:</strong> max depth, invert tree, same tree, validate BST, kth smallest in BST, LCA, binary tree max path sum, right side view, construct from preorder and inorder, serialise and deserialise.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Why might your recursive solution crash on a valid input?</summary><div>A tree that's really a long chain is n levels deep. Python stops at about 1,000 frames by default, and other languages overflow the stack somewhere in the tens of thousands. Say so, and offer an iterative version with an explicit stack.</div></details>
+<details><summary>How do real databases keep trees balanced?</summary><div>They use B+ trees, not binary ones. Each node holds hundreds of keys and matches a disk page, so three or four levels cover billions of rows. A full page splits and pushes a key up; the tree grows from the root, so every leaf stays at the same depth.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Solve binary tree maximum path sum. Before coding, write down what each call returns and what it only records.</p></aside>

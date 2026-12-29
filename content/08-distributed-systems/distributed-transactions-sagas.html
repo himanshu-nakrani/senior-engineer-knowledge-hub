@@ -1,0 +1,23 @@
+title: Distributed transactions and sagas
+about: One change across several services, and how to undo it
+level: Senior
+---
+<h4>Two-phase commit (2PC)</h4>
+<p>A coordinator asks every participant to <em>prepare</em> (lock and promise to commit), then tells all to <em>commit</em>. It's atomic, but if the coordinator dies after prepare, participants hold locks and wait. It's slow and fragile across services, so it's mostly used inside one database system.</p>
+<h4>Sagas</h4>
+<p>Break the transaction into local steps, each with a <strong>compensating action</strong> that undoes it. Example, trip booking:</p>
+<div class="code"><div><span>Saga steps</span></div><pre data-lang="text" tabindex="0"><code>1. Reserve flight      -- compensate: cancel flight
+2. Reserve hotel       -- compensate: cancel hotel
+3. Charge card         -- compensate: refund
+If step 3 fails: run "cancel hotel", then "cancel flight".</code></pre></div>
+<ul><li><strong>Orchestration:</strong> a central workflow service drives steps (easy to follow; tools like Temporal or AWS Step Functions).</li><li><strong>Choreography:</strong> each service reacts to events (looser coupling, harder to see the whole flow).</li><li>Sagas give eventual consistency: there are moments where the hotel is booked but payment hasn't happened. Design the UI and business rules for that ("booking pending").</li><li>Every step and compensation must be idempotent and retryable.</li></ul>
+<h4>Sagas have no isolation, so add some</h4>
+<ul>
+<li><strong>Pending states:</strong> mark the order PENDING so other code knows it isn't final.</li>
+<li><strong>Order the steps by regret:</strong> do reversible steps first, then the one you can't take back (the <em>pivot</em>), then steps you can retry until they succeed. Charge the card late; send the email last.</li>
+<li><strong>Re-check before acting:</strong> the price or stock you read three steps ago may have changed.</li>
+</ul>
+<h4>Durable execution</h4>
+<p>Tools such as Temporal let you write the saga as ordinary code. Each completed step is recorded, so after a crash another worker replays the history and carries on at the same line, even days later. The price is that workflow code must be deterministic: no direct clocks, random numbers or network calls outside recorded steps. Long-running AI agents are increasingly built this way, for the same reason.</p><h4>Interview question</h4><div class="qa">
+<details><summary>A compensation fails. Now what?</summary><div>Retry it with backoff for as long as it takes, since compensations have to be safe to repeat. If it still fails, put the saga in a "needs attention" state, alert, and give operations a screen showing what happened and what remains. Design compensations that can hardly fail: writing "refund owed" to your own database is more reliable than calling a bank.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write the saga for a food order (payment, restaurant, courier). For every step, give the compensation and say how you make it idempotent.</p></aside>

@@ -1,0 +1,32 @@
+title: Chat application
+about: Ordering, receipts, groups and offline phones
+level: Senior
+---
+<p><strong>Requirements:</strong> chats between two people and groups of up to 500. Online status, "delivered" and "read" marks, history, and messages that wait while a phone is offline. 500 million people a day, 40 messages each.</p>
+<p><strong>Estimates:</strong> 20 billion messages a day is about 230,000 a second. At 100 bytes each, that's 2 TB a day. If 100 million phones are connected at once and one server holds 200,000 of them, you need 500 servers just to keep the lines open.</p>
+<h4>Staying connected</h4>
+<p>Each phone keeps one WebSocket open to a <strong>gateway</strong> server. A small store such as Redis remembers which gateway each person is on. Gateways hold connections and nothing else, so you can restart one without losing a message.</p>
+<h4>Sending one message</h4>
+<ol>
+<li>The phone sends the text with an ID it made up itself. If it has to try again, the server recognises the ID and doesn't store the message twice.</li>
+<li>The chat service gives the message the next number in that conversation and saves it. The sender now sees "sent".</li>
+<li>It looks up the recipient's gateway and pushes the message there.</li>
+<li>If they're offline, the message waits in storage and a push notification goes out.</li>
+<li>The recipient's phone confirms that it arrived ("delivered"), and again when it's opened ("read").</li>
+</ol>
+<h4>Order comes from numbers, not from time</h4>
+<p>Phone clocks disagree, so times can't decide the order. Each conversation simply counts 1, 2, 3. A phone that has 41 and receives 43 knows that it missed one, and asks for it.</p>
+<h4>Where messages live</h4>
+<p>In a wide-column database such as Cassandra or ScyllaDB, split by conversation and sorted by number. There's a constant stream of writes, and people read the latest few messages. That's what <a href="#how-storage-engines-work">LSM storage</a> is good at.</p>
+<h4>Groups and online status</h4>
+<ul>
+<li>For a group, store the message once and push it to the gateways of its members.</li>
+<li>For online status, the phone sends a signal every 30 seconds. After a few missing ones, the person is shown as offline.</li>
+<li>Tell only the people who have that chat open. Otherwise status updates would outnumber messages.</li>
+</ul>
+<h4>Private messages</h4>
+<p>With end-to-end encryption (the Signal protocol), the keys stay on the phones and the server passes on text it can't read. That has a price: the server can't search messages or check them for spam, and a new phone needs a separate way to get the old ones.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you show the right messages on a user's phone and laptop?</summary><div>Keep a "last seen" sequence number per device and per conversation. When a device connects, it sends its numbers and receives what it missed. Read state belongs to the user, so reading on the laptop publishes an event that clears the badge on the phone.</div></details>
+<details><summary>How do group chats with 100,000 members change the design?</summary><div>Pushing a copy to everyone becomes too expensive. Store each message once, keep only a pointer per member, and send live updates only to members who have the chat open. Drop per-message read receipts, batch notifications, and rate-limit posting. At this size it's closer to a feed than a chat.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Trace one message from a sender to a recipient who is offline and comes back an hour later, naming every store and acknowledgement on the way.</p></aside>

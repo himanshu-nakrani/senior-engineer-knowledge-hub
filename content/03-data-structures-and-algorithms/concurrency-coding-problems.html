@@ -1,0 +1,103 @@
+title: Concurrency coding problems
+about: Read-write lock, dependency runner and a scheduler
+level: Core to senior
+---
+<p>Some infrastructure, database and trading companies ask one of these in place of a <abbr title="data structures and algorithms">DSA</abbr> problem. The concepts are in <a href="#concurrency-races-locks-deadlocks">concurrency</a>, where you'll also find the bounded queue. Here are the next three.</p>
+<h4>The method</h4>
+<ol>
+<li>List the shared state. Protect all of it with <strong>one</strong> lock at first.</li>
+<li>For each operation, say in words what it waits for. Every wait goes in a <code>while</code>, never an <code>if</code>, because the condition may be false again when you wake.</li>
+<li>For each change, ask who might be waiting for it, and wake them.</li>
+<li>Never call unknown code while you hold the lock.</li>
+<li>Only then talk about splitting the lock.</li>
+</ol>
+<h4>Many readers or one writer</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import threading
+from contextlib import contextmanager
+
+class ReadWriteLock:                                  # many readers or one writer
+    def __init__(self):
+        self.cond = threading.Condition()
+        self.readers, self.writing, self.waiting = 0, False, 0
+
+    @contextmanager
+    def read(self):
+        with self.cond:
+            while self.writing or self.waiting:       # let waiting writers go first
+                self.cond.wait()
+            self.readers += 1
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.readers -= 1
+                self.cond.notify_all()
+
+    @contextmanager
+    def write(self):
+        with self.cond:
+            self.waiting += 1
+            while self.writing or self.readers:
+                self.cond.wait()
+            self.waiting -= 1
+            self.writing = True
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.writing = False
+                self.cond.notify_all()</code></pre></div>
+<p>Without the <code>waiting</code> counter, a steady flow of readers would keep a writer out for ever. With it, many writers can starve readers instead. There's no free choice: ask which matters more.</p>
+<h4>Run jobs in parallel, respecting dependencies</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+def run_all(tasks, needs, workers=4):
+    """tasks: {name: function}. needs: {name: names that must finish first}."""
+    left = {t: set(needs.get(t, ())) for t in tasks}
+    results, running = {}, {}
+    with ThreadPoolExecutor(workers) as pool:
+        while left or running:
+            for t in [t for t, n in left.items() if not n]:  # ready to go
+                running[pool.submit(tasks[t])] = t
+                del left[t]
+            if not running:
+                raise ValueError(f"circular dependency among {sorted(left)}")
+            finished, _ = wait(running, return_when=FIRST_COMPLETED)
+            for f in finished:
+                t = running.pop(f)
+                results[t] = f.result()                      # raises if the task failed
+                for n in left.values():
+                    n.discard(t)
+    return results</code></pre></div>
+<p>Only the main thread touches <code>left</code>, <code>running</code> and <code>results</code>, so no lock is needed. Giving shared state a single owner is often better than protecting it well.</p>
+<h4>Run something later</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import heapq, itertools, threading, time
+
+class Scheduler:                         # run each job at its time, with one thread
+    def __init__(self):
+        self.heap, self.order = [], itertools.count()
+        self.cond = threading.Condition()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def after(self, seconds, job):
+        with self.cond:
+            heapq.heappush(self.heap, (time.monotonic() + seconds, next(self.order), job))
+            self.cond.notify()           # it may be sooner than what we're waiting for
+
+    def _loop(self):
+        while True:
+            with self.cond:
+                while not self.heap or self.heap[0][0] &gt; time.monotonic():
+                    self.cond.wait(self.heap[0][0] - time.monotonic() if self.heap else None)
+                _, _, job = heapq.heappop(self.heap)
+            try:
+                job()                    # outside the lock, so others can still add jobs
+            except Exception as e:
+                print("job failed:", e)  # one bad job mustn't stop the thread</code></pre></div>
+<p>The thread sleeps until the earliest job is due, and a new job wakes it in case it's sooner. The same structure is inside timers, retry queues and <a href="#distributed-job-scheduler">job schedulers</a>.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you test code like this?</summary><div>Make mistakes more likely: many threads, tiny random sleeps inside the critical sections, thousands of rounds, and a check of the rule itself ("never a reader and a writer together"). Use a time limit so a deadlock fails instead of hanging. In languages that have one, run a race detector. And read the code against the rules above, because a test can only show that a bug exists.</div></details>
+<details><summary>What's wrong with "check if the key is missing, then insert it" on a thread-safe map?</summary><div>Each step is safe, the pair isn't. Two threads can both see it missing and both insert. You need one operation that does both, such as <code>computeIfAbsent</code> or <code>setdefault</code>, or a lock around the two. Most race conditions in real code look like this.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Using if instead of while around a wait.</li><li>Sleeping to "fix" a race.</li><li>Holding a lock during a network call.</li><li>Waking one thread when several different conditions share a queue.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Extend the scheduler: cancel a job by its ID, and run jobs on four worker threads so a slow one doesn't delay the others.</p></aside>

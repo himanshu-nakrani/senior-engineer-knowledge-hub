@@ -1,0 +1,26 @@
+title: MLOps for classical and deep models
+about: Pipelines, drift and retraining safely
+level: AI
+asked: MLOps came up in 7 of 59 AI interview reports
+---
+<h4>From experiment to production</h4>
+<ul>
+<li><strong>Track experiments.</strong> MLflow or Weights &amp; Biases records the code, data, settings, scores and files of each run. Otherwise nobody can repeat last month's best model.</li>
+<li><strong>Register models.</strong> Each version has a stage, such as staging or production, and someone approves the move.</li>
+<li><strong>Automate the pipeline.</strong> Airflow, Dagster, Kubeflow or Prefect runs the steps: load, check, train, evaluate, register, deploy. A new model goes live only if it beats the current one.</li>
+<li><strong>Define each feature once</strong> and use it in both training and serving. That's what a feature store is for. Two versions of one feature is the classic reason for a model that's good offline and bad in production.</li>
+<li><strong>Make runs repeatable:</strong> fixed library versions, fixed random seeds, a snapshot of the data, and a link from each model back to it.</li>
+</ul>
+<h4>Three ways to serve predictions</h4>
+<ul>
+<li><strong>In batches,</strong> for example every night, into a table</li>
+<li><strong>On request,</strong> through an API with a short delay</li>
+<li><strong>On a stream,</strong> as each event arrives</li>
+</ul>
+<p>Before a new model goes live, run it silently beside the old one on real traffic. That's a shadow deployment.</p>
+<h4>Two kinds of drift</h4>
+<p><strong>Data drift:</strong> the inputs change, such as customers from a new country. <strong>Concept drift:</strong> the inputs look the same but mean something else, as when fraudsters change their method. Watch the inputs, the predictions, and the real outcomes once they arrive.</p>
+<h4>Drift: numbers and what to do about them</h4>
+<p>The population stability index compares a feature's distribution now with training time. Common rules of thumb: below 0.1 nothing to see, 0.1 to 0.25 worth a look, above 0.25 investigate. But drift isn't damage. A feature can shift a lot with no effect on accuracy, and accuracy can collapse with every input looking normal. Alert on performance where you have labels, and use drift to explain it or to warn you while labels are still on their way.</p><h4>Interview question</h4><div class="qa">
+<details><summary>When should a model retrain automatically?</summary><div>When labels arrive reliably, the pipeline checks its data, and the new model must beat the current one on a recent hold-out set and on key segments before it goes live. Then a schedule is fine. Without those gates, automatic retraining is an automatic way to ship a broken model the week your data pipeline has a bug.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Name one feature in a model you know that could drift, how you would detect it, and what would trigger retraining.</p></aside>

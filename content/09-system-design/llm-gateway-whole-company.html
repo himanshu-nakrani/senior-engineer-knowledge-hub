@@ -1,0 +1,29 @@
+title: LLM gateway for a company
+about: Keys, budgets, routing and fallbacks for 40 teams
+level: AI
+---
+<p><strong>Requirements:</strong> 40 product teams call models from several providers. You need one place for keys, budgets, reliability, logging and policy, adding under 20 ms. 300 requests a second at peak, most of them streamed. Teams mustn't be able to see each other's data.</p>
+<h4>Request path</h4>
+<ol>
+<li><strong>Identify:</strong> each team or service has its own key. Provider keys never leave the gateway.</li>
+<li><strong>Check policy:</strong> is this team allowed this model with this class of data? Can this data leave the region?</li>
+<li><strong>Check budget:</strong> estimate tokens, reserve them against the team's limit, and correct the figure when the response ends.</li>
+<li><strong>Route:</strong> the caller asks for a capability ("fast-chat"), and configuration maps it to a model version. That lets you change models without 40 deployments.</li>
+<li><strong>Call,</strong> with timeouts for the first token and between tokens, and fallbacks.</li>
+<li><strong>Stream back</strong> while recording usage, latency and a trace ID. Log full text only where policy allows, redacted, with a short lifetime.</li>
+</ol>
+<h4>The parts that are harder than they look</h4>
+<ul>
+<li><strong>Limits are in tokens, not requests.</strong> One request can cost a thousand times more than another. Providers limit input and output tokens per minute, so the gateway shares each quota between teams and puts interactive traffic ahead of batch.</li>
+<li><strong>Falling back isn't free.</strong> A prompt tuned for one model behaves differently on another. Only fall back to models the team has evaluated, and mark the response so it shows up in quality numbers.</li>
+<li><strong>Failure after streaming starts:</strong> you can't switch models halfway through a sentence. Retry only before the first token; after that, send a clear error the client can handle.</li>
+<li><strong>Prompt caching:</strong> a provider's cache only helps if requests with the same prefix go to the same place, so route by prefix rather than purely at random.</li>
+<li><strong>Response caching:</strong> exact-match caching is safe for repeated, non-personal requests. Semantic caching can return the wrong answer for a question that merely looks similar. Scope both by team and by the user's permissions.</li>
+</ul>
+<h4>Keeping it alive</h4>
+<p>The gateway is now a dependency of every AI feature, so run it as stateless copies in several zones with configuration cached locally. If the budget store is down, allow traffic within a local limit. Watch time to first token, error rate per provider, tokens and spend per team, fallback rate and queue time.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>A team's bill jumped tenfold overnight. How does your design help?</summary><div>An alert fires on spend rate, not at the month's end. The per-feature breakdown shows whether it's more requests, longer prompts or longer outputs. Typical causes are an agent stuck in a loop, a prompt change that broke caching, or retries. The team's hard limit stops the damage, and the traces show which call it was.</div></details>
+<details><summary>Build or buy?</summary><div>Start with an open-source or hosted gateway: routing, retries and spend tracking are solved problems. Build the parts that are really yours, such as data policy, internal identity and chargeback. Put it behind your own small client library so you can swap it later.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write the rule for each failure: provider returns 429, provider hangs before the first token, provider dies mid-stream, budget store unavailable, policy service unavailable. Say which ones fail open.</p></aside>

@@ -1,0 +1,20 @@
+title: Finding your way in a large codebase
+about: How to be useful in unfamiliar code within a week
+level: Core to senior
+---
+<p>Most of a working engineer's time goes into reading code someone else wrote. Getting productive in a new codebase in days, not months, is a senior skill interviewers ask about ("how do you ramp up?").</p>
+<ol>
+<li><strong>Start from the outside:</strong> read the README, the architecture docs, and the deploy setup. Find out what the system does for users before reading any function.</li>
+<li><strong>Run it locally</strong> and make one request go end to end. Put a breakpoint at the entry point (HTTP handler, <abbr title="command-line interface">CLI</abbr> main, queue consumer) and step through.</li>
+<li><strong>Follow one real feature</strong> from the API to the database. Draw it on paper: which modules, which tables, which external calls.</li>
+<li><strong>Read the tests</strong> for the area you'll change. They show intended behaviour and edge cases more clearly than the code.</li>
+<li><strong>Use history:</strong> <code>git log -p path/to/file</code> and <code>git blame</code> show why code is the way it is; linked pull requests often contain the design reasoning.</li>
+<li><strong>Search well:</strong> ripgrep (<code>rg</code>) for strings and error messages, "go to definition" and "find references" in the IDE, and for very large repos a code search tool.</li>
+<li><strong>Make a small, safe first change</strong> (a bug fix, a missing test) to learn the build, review and deploy path.</li>
+<li><strong>Write down what you learn</strong> and improve the onboarding doc for the next person. This is visible senior behaviour.</li>
+</ol>
+<aside class="note scene"><p class="lab">A typical scenario</p><p>A new engineer joined a payments team with a 600k-line Java service. Instead of reading packages alphabetically, they traced a single refund request with logging and a debugger, drew a one-page diagram of the twelve classes it touched, and shared it in the team channel. It became the team's onboarding diagram, and their first fix landed in week one.</p></aside>
+<p><strong>AI coding assistants</strong> speed this up: ask them to explain a module, trace a call path or summarise a file's history. Always verify against the code itself, since they can describe code that isn't there.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>You've joined a team and nobody can explain a critical service. How do you make it safe to change?</summary><div>Find out what it does for users and which alerts matter. Read its last ten incidents and its most-changed files, since those are where the risk sits. Add logging and traces around the main flows, write characterisation tests for the two or three paths that make money, and make one trivial deploy to prove the pipeline and the rollback. Then write it all down.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Clone an open-source project you use. In 90 minutes, trace one request or command end to end and draw it on one page.</p></aside>

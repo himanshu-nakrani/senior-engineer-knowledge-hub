@@ -1,0 +1,40 @@
+title: Processes, threads and the operating system
+about: What the OS does when your program runs, waits, forks or crashes
+level: Core
+---
+<h4>The idea</h4>
+<ul>
+<li><strong>Process:</strong> a running program with its own virtual address space, file descriptors and at least one thread. Processes are isolated: one crashing doesn't corrupt another.</li>
+<li><strong>Thread:</strong> a unit of execution inside a process. Threads share memory, which makes communication cheap and bugs easy.</li>
+<li><strong>Context switch:</strong> the kernel saves one thread's registers and loads another's. It costs a few microseconds plus cache pollution. Thousands of threads means a lot of switching.</li>
+<li><strong>Virtual memory:</strong> every process sees its own address space. The <abbr title="memory management unit">MMU</abbr> maps virtual pages (usually 4 KB) to physical frames. A <em>page fault</em> happens when a page isn't in RAM; the kernel loads it from disk or allocates it. Too many faults and the system "thrashes".</li>
+<li><strong>System call:</strong> the way user code asks the kernel for something (read a file, open a socket). Crossing that boundary has a cost, so batching I/O matters.</li>
+<li><strong>File descriptors:</strong> integers that point to open files, sockets and pipes. Leaking them causes "too many open files" errors in production.</li>
+<li><strong>Durability:</strong> <code>write()</code> usually goes to the OS page cache, not the disk. Only <code>fsync()</code> forces it to storage. Databases call fsync on their write-ahead log for this reason.</li>
+</ul>
+<h4>Linux toolkit for production debugging</h4>
+<div class="code"><div><span>Shell</span></div><pre data-lang="bash" tabindex="0"><code>top / htop            # CPU, memory, load per process
+vmstat 1              # run queue, swapping, context switches per second
+iostat -x 1           # disk utilisation and wait time
+ss -tanp              # open TCP connections and their states
+lsof -p &lt;pid&gt;         # files and sockets a process holds
+strace -p &lt;pid&gt; -f    # live system calls (what is it waiting on?)
+perf top / perf record # where CPU time goes, feeds flame graphs
+dmesg | tail          # kernel messages: OOM killer, disk errors</code></pre></div>
+<h4>How a server waits on 10,000 sockets</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">I/O model</th><th scope="col">How it works</th><th scope="col">Limits</th></tr></thead><tbody>
+<tr><td>Blocking, one thread per connection</td><td data-l="How it works"><code>read()</code> sleeps until data arrives</td><td data-l="Limits">Simple; thousands of threads cost memory and context switches</td></tr>
+<tr><td>Readiness (<code>epoll</code>, <code>kqueue</code>)</td><td data-l="How it works">Ask the kernel which sockets are ready, then read only those</td><td data-l="Limits">One thread serves thousands of connections; your code must never block. Node, Nginx, Redis and asyncio work this way</td></tr>
+<tr><td>Completion (<code>io_uring</code>)</td><td data-l="How it works">Queue up operations in shared memory; the kernel reports when each one is finished</td><td data-l="Limits">Fewer system calls, works for files too; newer, and some hosts disable it for security</td></tr>
+</tbody></table></div>
+<h4>What a container really is</h4>
+<p>A container is an ordinary Linux process with two restrictions. <strong>Namespaces</strong> limit what it can see: its own process list, network interfaces, mounts and hostname. <strong>Cgroups</strong> limit what it can use: CPU, memory and I/O. There's no second kernel, which is why containers start in milliseconds and why a kernel bug affects every container on the host. A virtual machine has its own kernel on virtual hardware, so it's heavier and better isolated.</p>
+<p><strong>Copy-on-write:</strong> <code>fork()</code> doesn't copy memory. Parent and child share pages until one of them writes. Redis relies on this to snapshot a large dataset while still serving traffic, and it's why memory can jump during a snapshot under heavy writes.</p><h4>Interview questions</h4>
+<div class="qa">
+<details><summary>Process vs thread: when would you pick each?</summary><div>Processes for isolation and for using many cores in runtimes with a global lock (Python multiprocessing). Threads for cheap shared state and I/O concurrency. Many systems mix them: several worker processes, each with a thread pool or event loop.</div></details>
+<details><summary>CPU is at 10% but requests are slow. What do you check?</summary><div>Waiting, not computing. Check I/O wait (<code>iostat</code>), lock contention, a slow downstream call (traces), connection pool exhaustion, <abbr title="garbage collection">GC</abbr> pauses, DNS lookups, and thread pool saturation. <code>strace</code> or a profiler in "off-CPU" mode shows what threads block on.</div></details>
+<details><summary>What is the OOM killer?</summary><div>When Linux runs out of memory it picks a process (usually the biggest) and kills it. In a container, going over the memory limit gets a process inside it killed, usually the main one, and that ends the container. Signs: exit code 137, "Killed" in logs, OOM lines in <code>dmesg</code>.</div></details>
+<details><summary>What happens between pressing Enter on a shell command and seeing its output?</summary><div>The shell parses the line and calls <code>fork()</code> to create a child process, which calls <code>execve()</code> to replace itself with the program. The kernel maps the binary and its shared libraries, and page faults pull code in as it runs. The program writes to file descriptor 1, which is the terminal. When it exits, the shell's <code>wait()</code> collects the exit code. If nobody waits, you get a zombie process.</div></details>
+<details><summary>A process shows 4 GB virtual memory but 300 MB resident. Is it leaking?</summary><div>Not on that evidence. Virtual size counts everything mapped, including files and memory reserved but never touched. Resident size is what's actually in RAM. Watch resident size over time: a steady climb under steady load is the sign of a leak.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write a program that leaks file descriptors, watch it with <code>lsof</code>, and fix it.</p></aside>

@@ -1,0 +1,26 @@
+title: Recommendation and ranking
+about: Candidates, ranking, and bias from position
+level: AI
+---
+<ul>
+<li><strong>Collaborative filtering:</strong> "users like you liked this". Matrix factorisation learns a vector per user and item so their dot product predicts interest.</li>
+<li><strong>Content-based:</strong> recommend items similar to what the user liked, using item features or embeddings.</li>
+<li><strong>Two-tower model:</strong> one network embeds users, another embeds items; retrieval is a vector search. Scales to millions of items.</li>
+<li><strong>Multi-stage pipeline:</strong> candidate generation (thousands from several sources) → ranking model (gradient boosting or deep model with rich features) → re-ranking for diversity, freshness and business rules.</li>
+<li><strong>Cold start:</strong> new users get popular or onboarding-based picks; new items use content features.</li>
+<li><strong>Metrics:</strong> offline recall@K, <abbr title="normalised discounted cumulative gain: a score for ranked lists">NDCG</abbr>@K, <abbr title="mean reciprocal rank">MRR</abbr>; online click-through, watch time, conversion, retention.</li>
+<li><strong>Feedback loops:</strong> the model only learns from what it showed. Add exploration (a small share of random or bandit-chosen items).</li>
+</ul>
+<h4>Training the two towers</h4>
+<p>You have positives (a user watched this) but no true negatives, because not watching isn't disliking. So negatives are sampled. Other items in the same batch are free but over-represent popular ones; subtract the log of each item's frequency from its score to correct for that. Add some <strong>hard negatives</strong>, items that ranked high and were ignored, or the model only learns to tell cricket from cooking.</p>
+<h4>Position bias</h4>
+<p>People click what's at the top, whatever it is. Train on raw clicks and the model learns "things I ranked first are good". There are three remedies:</p>
+<ul>
+<li>Give the model the position as an input in training, and a constant when serving.</li>
+<li>Weight each click by how likely that position was to be seen.</li>
+<li>Shuffle the results for a small share of traffic, to collect unbiased data.</li>
+</ul>
+<h4>Optimise what you mean</h4>
+<p>Maximising clicks gives you clickbait. Real rankers predict several things (click, finish, share, hide, return tomorrow) and combine them with weights. Those weights are product policy, so the product team should own them, and you should be able to say what each one costs.</p><p>For a complete design round, start with <a href="#ml-system-design-method">the method for ML system design</a>.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Offline NDCG went up and online engagement went down. Why?</summary><div>Offline data comes from what the old system showed, so it rewards agreeing with the old system. The new model may also be slower, less varied, or better at predicting clicks that people regret. Check latency and diversity, compare on the randomised slice of traffic, and trust the online result.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Sketch the pipeline for a "similar products" row: where candidates come from, what ranks them, and what a brand-new product gets.</p></aside>

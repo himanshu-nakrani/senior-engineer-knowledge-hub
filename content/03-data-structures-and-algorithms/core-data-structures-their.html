@@ -1,0 +1,70 @@
+title: Core data structures and their costs
+about: Hash maps, LRU cache, union-find and Bloom filters
+level: Core
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Structure</th><th scope="col">Access</th><th scope="col">Search</th><th scope="col">Insert / delete</th><th scope="col">Use it when</th></tr></thead><tbody>
+<tr><td>Array / dynamic array</td><td data-l="Access">O(1)</td><td data-l="Search">O(n)</td><td data-l="Insert / delete">O(n), append O(1) amortised</td><td data-l="Use it when">Index access, iteration, cache-friendly storage</td></tr>
+<tr><td>Linked list</td><td data-l="Access">O(n)</td><td data-l="Search">O(n)</td><td data-l="Insert / delete">O(1) at a known node</td><td data-l="Use it when"><abbr title="least recently used">LRU</abbr> cache ordering, splicing</td></tr>
+<tr><td>Stack / queue / deque</td><td data-l="Access">top/ends O(1)</td><td data-l="Search">O(n)</td><td data-l="Insert / delete">O(1) at ends</td><td data-l="Use it when"><abbr title="depth-first search">DFS</abbr>, <abbr title="breadth-first search">BFS</abbr>, undo, sliding window</td></tr>
+<tr><td>Hash map / set</td><td data-l="Access">O(1) avg</td><td data-l="Search">O(1) avg</td><td data-l="Insert / delete">O(1) avg, O(n) worst</td><td data-l="Use it when">Counting, lookup, dedup, memo</td></tr>
+<tr><td>Balanced BST (TreeMap)</td><td data-l="Access">O(log n)</td><td data-l="Search">O(log n)</td><td data-l="Insert / delete">O(log n)</td><td data-l="Use it when">Sorted order, floor/ceiling, ranges</td></tr>
+<tr><td>Heap</td><td data-l="Access">min/max O(1)</td><td data-l="Search">O(n)</td><td data-l="Insert / delete">O(log n)</td><td data-l="Use it when">Top-K, scheduling, Dijkstra, merge K</td></tr>
+<tr><td>Trie</td><td colspan="3" data-l="Cost of each operation">O(L) where L is word length</td><td data-l="Use it when">Prefix search, autocomplete</td></tr>
+<tr><td>Union-find</td><td colspan="3" data-l="Cost of each operation">≈ O(1) per operation with path compression and union by rank</td><td data-l="Use it when">Connected components, cycle in undirected graph</td></tr>
+</tbody></table></div>
+<h4>How a hash map works</h4>
+<p>A hash function maps a key to a bucket index. Collisions are handled by chaining (each bucket holds a list) or open addressing (probe the next slot). When the load factor (items ÷ buckets) passes a limit like 0.75, the table doubles and rehashes, which is why inserts are amortised O(1). Bad hash functions or adversarial keys can push every key into one bucket and make it O(n).</p>
+<h4>LRU cache (asked constantly)</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class Node:
+    def __init__(self, k=0, v=0):
+        self.k, self.v, self.prev, self.next = k, v, None, None
+
+class LRUCache:
+    def __init__(self, cap):
+        self.cap, self.map = cap, {}
+        self.head, self.tail = Node(), Node()      # sentinels
+        self.head.next, self.tail.prev = self.tail, self.head
+
+    def _remove(self, n):
+        n.prev.next, n.next.prev = n.next, n.prev
+
+    def _add_front(self, n):
+        n.next, n.prev = self.head.next, self.head
+        self.head.next.prev = n
+        self.head.next = n
+
+    def get(self, k):
+        if k not in self.map: return -1
+        n = self.map[k]; self._remove(n); self._add_front(n)
+        return n.v
+
+    def put(self, k, v):
+        if k in self.map: self._remove(self.map[k])
+        n = Node(k, v); self.map[k] = n; self._add_front(n)
+        if len(self.map) &gt; self.cap:
+            lru = self.tail.prev; self._remove(lru); del self.map[lru.k]</code></pre></div>
+<h4>Union-find</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>parent = list(range(n)); rank = [0]*n
+def find(x):
+    while parent[x] != x:
+        parent[x] = parent[parent[x]]   # path compression
+        x = parent[x]
+    return x
+def union(a, b):
+    ra, rb = find(a), find(b)
+    if ra == rb: return False           # already connected: a cycle
+    if rank[ra] &lt; rank[rb]: ra, rb = rb, ra
+    parent[rb] = ra
+    if rank[ra] == rank[rb]: rank[ra] += 1
+    return True</code></pre></div>
+<h4>Probabilistic structures (system design favourites)</h4>
+<ul>
+<li><strong>Bloom filter:</strong> answers "definitely not present" or "maybe present" using k hash functions over a bit array. No false negatives. Used to skip disk reads in databases and to check "have we crawled this URL".</li>
+<li><strong>HyperLogLog:</strong> counts distinct items (unique visitors) in a few KB with ~1% error.</li>
+<li><strong>Count-min sketch:</strong> approximate frequency counts for heavy hitters / trending items.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Why does Python's dict keep insertion order, and does it cost anything?</summary><div>The table stores small integer slots that point into a dense array of entries, and that array is filled in insertion order. Iteration walks the dense array, which is also kinder to the CPU cache. The layout was adopted because it uses less memory; ordering came free and later became a language guarantee.</div></details>
+<details><summary>When would you choose a balanced tree over a hash map?</summary><div>When you need order: the next larger key, everything in a range, the smallest item, or sorted iteration. Also when worst-case time matters more than average, since a tree is always O(log n) and a hash map can hit an O(n) resize or a bad collision run.</div></details>
+<details><summary>How big should a Bloom filter be for 1% false positives?</summary><div>About 9.6 bits per item with 7 hash functions, whatever the item's size. So 100 million URLs need roughly 120 MB, against several gigabytes to store the URLs themselves. You can't delete from a plain Bloom filter, and it must be sized up front, because the error rate climbs as it overfills.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write the LRU cache from memory in under 20 minutes, with get and put both O(1).</p></aside>

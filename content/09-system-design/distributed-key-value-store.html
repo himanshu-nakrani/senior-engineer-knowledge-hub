@@ -1,0 +1,32 @@
+title: Distributed key-value store
+about: Hash rings, quorums and repair
+level: Senior
+---
+<p><strong>Requirements:</strong> get, put and delete by key, with values up to 1 MB. 100 TB of data, 500,000 reads and 100,000 writes a second, and a p99 under 10 ms in one region. It keeps working when machines fail. Eventual consistency is acceptable, with an option for stronger reads.</p>
+<p><strong>Estimates:</strong> three copies of 100 TB is 300 TB. At 6 TB of usable disk per machine, that's 50 machines. 600,000 operations a second over 50 machines, with each write going to three of them, is about 16,000 a second each. If every read asks two copies, it's 26,000. Disk decides the number of machines, not CPU.</p>
+<h4>The design in five decisions</h4>
+<ol>
+<li><strong>Where does a key live?</strong> On a consistent-hashing ring with virtual nodes. The key's owner is the next node clockwise, and copies go to the following two in different zones.</li>
+<li><strong>Who handles a request?</strong> Any node can coordinate. It knows the ring, sends the write to all three replicas and answers after W of them confirm.</li>
+<li><strong>How consistent?</strong> Tunable per request. W = 2 and R = 2 with N = 3 means reads overlap the latest write. R = 1 is faster and may be stale.</li>
+<li><strong>What does each node store?</strong> An <abbr title="log-structured merge">LSM</abbr> tree: append to a log, update memory, flush sorted files, compact later. Writes stay sequential and Bloom filters keep reads quick.</li>
+<li><strong>How do nodes know who's alive?</strong> Gossip: every second each node swaps its membership list with a few others, so news spreads without a central server.</li>
+</ol>
+<h4>When things fail</h4>
+<div class="tw"><table><thead><tr><th scope="col">Failure</th><th scope="col">What handles it</th></tr></thead><tbody>
+<tr><td>A replica is down for a minute</td><td><strong>Hinted handoff:</strong> another node keeps the write with a note and delivers it when the replica returns</td></tr>
+<tr><td>A read finds different versions</td><td><strong>Read repair:</strong> return the newest and update the stale copy</td></tr>
+<tr><td>Copies drift over weeks</td><td><strong>Anti-entropy:</strong> compare Merkle trees (hashes of hashes), so only the ranges that differ are transferred</td></tr>
+<tr><td>Two clients write at once</td><td>Version vectors detect it; then last-write-wins or both versions returned to the app</td></tr>
+<tr><td>A disk dies</td><td>Its ranges are rebuilt from many peers in parallel, thanks to virtual nodes</td></tr>
+</tbody></table></div>
+<h4>Deep dives to expect</h4>
+<ul>
+<li><strong>Deletes</strong> are writes of a tombstone. Drop one too early and an old copy brings the value back to life, so keep them longer than the repair interval.</li>
+<li><strong>Hot keys:</strong> caching in the coordinator, or splitting the key into several.</li>
+<li><strong>Adding a node:</strong> it streams its new ranges from existing owners while they keep serving, and only then joins reads.</li>
+</ul>
+<h4>Interview question</h4><div class="qa">
+<details><summary>How would you change this for strong consistency?</summary><div>Give each key range its own small Raft group. The leader of the group orders writes, a majority confirms, and reads go to the leader or use a lease. You lose availability for a range while it elects a leader, and you gain compare-and-set and transactions. That's the design behind etcd, TiKV and CockroachDB.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Draw the write path and the read path for W = 2, R = 2 with one replica down. Then explain what a client sees if two replicas are down.</p></aside>

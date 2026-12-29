@@ -1,0 +1,40 @@
+title: Stream processing
+about: Windows, late events and exactly-once results
+level: Senior
+---
+<p>Batch asks "what happened yesterday?" Streaming asks the same question continuously. The hard part isn't speed; it's that events arrive late and out of order, so you never know whether you've seen everything.</p>
+<h4>Two clocks</h4>
+<p><strong>Event time</strong> is when something happened. <strong>Processing time</strong> is when you saw it. A phone in a tunnel sends its 10:02 click at 10:09. Group by processing time and your numbers change with network conditions, and replaying the data gives different answers. Group by event time and you have to decide how long to wait.</p>
+<h4>Windows</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Window</th><th scope="col">Shape</th><th scope="col">Example</th></tr></thead><tbody>
+<tr><td>Tumbling</td><td data-l="Shape">Fixed, no overlap</td><td data-l="Example">Orders per minute</td></tr>
+<tr><td>Hopping (sliding)</td><td data-l="Shape">Fixed, overlapping</td><td data-l="Example">Average over the last 10 minutes, updated each minute</td></tr>
+<tr><td>Session</td><td data-l="Shape">Ends after a gap in activity</td><td data-l="Example">One user's visit, closed after 30 quiet minutes</td></tr>
+</tbody></table></div>
+<h4>Watermarks: deciding when a window is finished</h4>
+<p>A <strong>watermark</strong> of 10:05 says "I don't expect any more events from before 10:05". When it passes the end of a window, the result is emitted. It's usually the latest event time seen minus an allowance, such as 30 seconds. A bigger allowance is more complete and slower; a smaller one is quicker and drops more. Late events can be discarded, sent to a side output, or used to issue a corrected result.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+
+class TumblingCount:                          # event-time windows with a watermark
+    def __init__(self, size, allowance):
+        self.size, self.allowance = size, allowance
+        self.open, self.max_ts, self.late = defaultdict(int), float("-inf"), 0
+    def on_event(self, key, ts):
+        start = ts - ts % self.size
+        if start + self.size &lt;= self.max_ts - self.allowance:
+            self.late += 1; return []         # its window has already been emitted
+        self.open[(start, key)] += 1
+        self.max_ts = max(self.max_ts, ts)
+        mark = self.max_ts - self.allowance
+        done = sorted(w for w in self.open if w[0] + self.size &lt;= mark)
+        return [(start, key, self.open.pop((start, key))) for start, key in done]</code></pre></div>
+<h4>State and "exactly once"</h4>
+<p>Counts, joins and de-duplication need memory that survives a crash. Flink keeps state beside each worker and regularly takes a consistent <strong>checkpoint</strong> of all state together with the input positions. After a failure it restores the checkpoint and rewinds the input to match. Each event then affects the <em>state</em> exactly once, even though some are processed twice. For the outside world to see that too, the output must be transactional or idempotent.</p>
+<h4>Joins</h4>
+<p>Joining two streams (ad views and clicks) means holding both sides for a time limit, say one hour. Joining a stream to a table (orders to customer details) means deciding whether you want the customer as they are now or as they were when the order was placed.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Do you need Flink, or will something simpler do?</summary><div>Many "streaming" needs are met by a query that runs every minute, or a consumer that updates counters in Postgres or Redis. Use Kafka Streams when it's Kafka in, Kafka out, and you'd like it to run inside your own service. Reach for Flink when you need large state, event-time windows across sources, or joins with exactly-once results.</div></details>
+<details><summary>Your windowed counts stopped appearing, but events are still arriving. Why?</summary><div>The watermark is stuck. It's the minimum across all input partitions, so one idle partition holds back everything. Mark idle sources as idle so they're left out. Also check for a single event with a bad timestamp: one far in the future pushes the watermark ahead, and everything normal is then treated as late.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Grouping by arrival time without saying so.</li><li>State that grows forever because keys never expire.</li><li>One hot key that keeps a single worker at 100%.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Feed the class above 60-second windows, a 10-second allowance, and events at 5, 62, 58, 75, 40. Work out by hand which window is emitted, when, and which event is late, then run it.</p></aside>

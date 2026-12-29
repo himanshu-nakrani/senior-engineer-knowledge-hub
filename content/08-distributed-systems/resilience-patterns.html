@@ -1,0 +1,39 @@
+title: Resilience patterns
+about: Timeouts, retries, circuit breakers and shedding load
+level: Senior
+---
+<ul>
+<li><strong>Timeouts on every network call.</strong> No timeout means a slow dependency eats all your threads. Set them from the dependency's p99 plus margin, and make the total budget shrink as the request passes through layers (deadline propagation).</li>
+<li><strong>Retries</strong> only for transient errors, limited in count, with exponential backoff and jitter. Use a <strong>retry budget</strong> (e.g. retries at most 10% of traffic) to avoid retry storms that multiply load during an outage. Retry at one layer, not every layer.</li>
+<li><strong>Circuit breaker:</strong> after many failures, stop calling the dependency for a cool-down period (open), then let a few test calls through (half-open). Fails fast and gives the dependency room to recover.</li>
+<li><strong>Bulkheads:</strong> separate thread or connection pools per dependency, so one slow dependency can't drain resources for the others.</li>
+<li><strong>Load shedding:</strong> when overloaded, reject low-priority work early with 503 rather than slowing down everyone.</li>
+<li><strong>Backpressure:</strong> bounded queues; when full, push back on producers.</li>
+<li><strong>Graceful degradation:</strong> if recommendations are down, show bestsellers. If the LLM is down, fall back to search results.</li>
+<li><strong>Hedged requests:</strong> for tail latency, send a second request to another replica if the first is slower than the p95.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import time
+
+class CircuitBreaker:
+    def __init__(self, threshold=5, cooldown=30):
+        self.fail, self.threshold, self.cooldown, self.opened = 0, threshold, cooldown, None
+    def call(self, fn, *a):
+        if self.opened and time.monotonic() - self.opened &lt; self.cooldown:
+            raise RuntimeError("circuit open")          # fail fast
+        try:  # after the pause, one failure opens it again
+            r = fn(*a)
+            self.fail, self.opened = 0, None              # success closes it
+            return r
+        except Exception:
+            self.fail += 1
+            if self.fail &gt;= self.threshold: self.opened = time.monotonic()
+            raise</code></pre></div>
+<h4>How retries turn a blip into an outage</h4>
+<p>A request passes through three services on its way to the database, and each one tries its next hop three times. If the database slows down, one user click can become 3 × 3 × 3 = 27 database calls. A database that was struggling now has up to 27 times the load. So retry at one layer only. Cap retries at around 10% of traffic. And pass the time that's left down with each call, so nobody works on a request the user has given up on.</p>
+<h4>Metastable failure</h4>
+<p>Sometimes the trigger goes away and the system stays down: caches are cold, queues are full of expired work, and retries keep it pinned. Adding servers may not help. The way out is to cut load sharply (block most traffic, drop old queue entries), let it recover, then let users back in stages. Knowing you may need this, and having the switch ready, is worth a lot in a real incident.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>A downstream service starts taking 5 seconds. How does your service stay up?</summary><div>Timeouts cut each call at the budget; the circuit breaker opens after repeated timeouts so calls fail instantly; a bulkhead keeps the rest of the service's pools free; a fallback returns cached or default data; alerts fire on the error rate. Without these, threads pile up waiting and the whole service goes down with its dependency: a cascading failure.</div></details>
+<details><summary>How do you set a timeout?</summary><div>Start from what the caller can wait, not from what the dependency usually takes. Give each call a share of that budget, somewhat above the dependency's p99 so you don't cut off healthy requests. Set connect timeouts separately and short (a few hundred milliseconds in one region). Then watch how often it fires: never means it's too long to protect you.</div></details>
+<details><summary>Your service is overloaded. Which requests do you drop?</summary><div>The ones that matter least or have waited longest. Rank traffic (checkout above browsing above prefetch), reject early and cheaply before doing work, and when the queue is long serve the newest first, because the oldest callers have probably given up. Return 503 with Retry-After so clients back off.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Put a fake dependency behind the circuit breaker, make it hang for five seconds, and show that your service still answers within its time budget.</p></aside>

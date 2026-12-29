@@ -1,0 +1,37 @@
+title: Binary search, including on the answer
+about: Search sorted data, or search the answer itself
+level: Core
+---
+<p><strong>Signal:</strong> sorted data, or "find the minimum X such that condition holds" where the condition flips once from false to true.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># First index where predicate is True (predicate is False...False True...True)
+def first_true(lo, hi, pred):
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if pred(mid): hi = mid
+        else: lo = mid + 1
+    return lo
+
+# Binary search on the answer: minimum eating speed (Koko bananas)
+import math
+def min_speed(piles, h):
+    return first_true(1, max(piles),
+        lambda k: sum(math.ceil(p / k) for p in piles) &lt;= h)</code></pre></div>
+<h4>Rotated arrays: one half is always sorted</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def search_rotated(a, x):
+    lo, hi = 0, len(a) - 1
+    while lo &lt;= hi:
+        mid = (lo + hi) // 2
+        if a[mid] == x: return mid
+        if a[lo] &lt;= a[mid]:                       # left half is sorted
+            if a[lo] &lt;= x &lt; a[mid]: hi = mid - 1
+            else: lo = mid + 1
+        else:                                     # right half is sorted
+            if a[mid] &lt; x &lt;= a[hi]: lo = mid + 1
+            else: hi = mid - 1
+    return -1</code></pre></div>
+<p><strong>Searching on real numbers:</strong> don't loop until the ends are equal. Run a fixed 100 halvings, which shrinks any range far below floating-point precision.</p><p><strong>Practise:</strong> search in rotated sorted array, find peak element, median of two sorted arrays, split array largest sum, capacity to ship packages, kth smallest in sorted matrix.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you know a problem allows binary search on the answer?</summary><div>Two checks. You can test a candidate answer cheaply (usually O(n)), and the test is monotonic: if speed 7 is enough, so is every speed above 7. When you see "minimise the maximum" or "maximise the minimum", try it first.</div></details>
+<details><summary>What's wrong with mid = (lo + hi) / 2 in Java or C++?</summary><div>The sum can overflow a 32-bit integer when both are large, giving a negative index. Write <code>lo + (hi - lo) / 2</code>. A version of this bug sat in Java's own library for years.</div></details>
+</div><aside class="note pit"><p class="lab">Common mistake</p><p>Off-by-one loops, usually from mixing two templates. Use the half-open one (<code>lo &lt; hi</code>) unless you have a reason. The rotated search above needs the closed one (<code>lo &lt;= hi</code>), where both ends are still candidates.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Solve "split array largest sum" using the <code>first_true</code> template. Write the predicate in one sentence before you code.</p></aside>

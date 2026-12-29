@@ -1,0 +1,58 @@
+title: Low-level design: elevator system
+about: States, dispatching and tests, in complete code
+level: Core to senior
+---
+<p><strong>Requirements:</strong> N elevators, M floors; hall buttons (up/down) on each floor; floor buttons inside each car; a dispatcher assigns hall calls; doors open and close; show direction and floor.</p>
+<p><strong>Key insight:</strong> each elevator follows the <em>SCAN</em> (or LOOK) rule: keep moving in one direction while there are requests ahead, then reverse. The dispatcher's job is choosing which car takes a new hall call.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from enum import Enum
+import heapq
+
+class Dir(Enum): UP = 1; DOWN = -1; IDLE = 0
+
+class Elevator:
+    def __init__(self, id, floor=0):
+        self.id, self.floor, self.dir = id, floor, Dir.IDLE
+        self.up, self.down = [], []  # min-heap of floors above, max-heap below
+
+    def add_stop(self, f):
+        if f == self.floor: return self.open_doors()
+        heap, key = (self.up, f) if f &gt; self.floor else (self.down, -f)
+        if key not in heap: heapq.heappush(heap, key) # two people pressing 8 is one stop
+
+    def step(self):                                   # called once per tick
+        if self.dir in (Dir.UP, Dir.IDLE) and self.up:
+            self.dir = Dir.UP; self.floor += 1
+            if self.up[0] == self.floor: heapq.heappop(self.up); self.open_doors()
+        elif self.down:
+            self.dir = Dir.DOWN; self.floor -= 1
+            if -self.down[0] == self.floor: heapq.heappop(self.down); self.open_doors()
+        elif self.up:
+            self.dir = Dir.UP
+        else:
+            self.dir = Dir.IDLE
+
+    def cost(self, floor, want):                      # estimated time to serve a hall call
+        d = abs(self.floor - floor)
+        if self.dir == Dir.IDLE: return d
+        same_way = (self.dir == want) and ((floor - self.floor) * self.dir.value &gt;= 0)
+        # penalty for detour
+        return d if same_way else d + 2 * len(self.up + self.down) + 10
+
+    def open_doors(self): print(f"car {self.id} opens at {self.floor}")
+
+class Dispatcher:
+    def __init__(self, cars): self.cars = cars
+    def hall_call(self, floor, want: Dir):
+        best = min(self.cars, key=lambda c: c.cost(floor, want))   # strategy, swappable
+        best.add_stop(floor)
+        return best.id</code></pre></div>
+<p><strong>Talking points</strong></p>
+<ul>
+<li>The cost function is a strategy. You can swap in "least busy" or "energy saving".</li>
+<li>A car's mode (moving, doors open, maintenance) could become a State pattern.</li>
+<li>In a real building each car runs its own controller, and the dispatcher sends it messages.</li>
+<li>Next features: weight limits, an emergency stop, and cars that serve only the upper floors at 9 a.m.</li>
+</ul>
+<h4>Interview question</h4><div class="qa">
+<details><summary>How would you change the dispatcher for the morning rush?</summary><div>In the morning nearly everyone starts at the lobby and goes up. Send idle cars back to the lobby instead of leaving them where they stopped, let them fill before leaving, and serve floor ranges with dedicated cars. Because the cost function is a strategy, this is a new class chosen by time of day. If people enter their destination in the lobby, you can also group those going to the same floors.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Run the code with two calls to the same floor, then extend it with a <code>MAINTENANCE</code> state that takes no new calls.</p></aside>

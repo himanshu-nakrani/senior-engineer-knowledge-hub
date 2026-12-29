@@ -1,0 +1,56 @@
+title: Checklists
+about: Launch, review, design and incidents
+level: Reference
+---
+<p>For the moments when it's easy to forget something obvious. Copy the parts you need into your own templates.</p>
+<h4>Before a service goes live</h4>
+<ul class="ck">
+<li>Every network call has a timeout, and retries are limited to one layer</li>
+<li>It shuts down cleanly, and readiness checks reflect reality</li>
+<li>Dashboards show rate, errors, latency and saturation; one alert per user-facing symptom, each with a runbook</li>
+<li>Load-tested at twice the expected peak, and you know what breaks first</li>
+<li>Rollback has been practised, including after a database change</li>
+<li>Backups restore, and you've timed it</li>
+<li>Secrets come from a manager; permissions are the least that works</li>
+<li>Someone is on call and knows it</li>
+</ul>
+<h4>Reviewing a pull request</h4>
+<ul class="ck">
+<li>Do I understand why this change exists?</li>
+<li>What happens with empty, huge, repeated or simultaneous input?</li>
+<li>What if the call in the middle fails? Is anything left half done?</li>
+<li>Is each permission checked where the data is loaded?</li>
+<li>Would a test fail if this were wrong?</li>
+<li>Can it be deployed and rolled back with old code still running?</li>
+<li>Will the next reader understand it without asking?</li>
+</ul>
+<h4>Reviewing a design</h4>
+<ul class="ck">
+<li>The problem has a number attached</li>
+<li>The simplest option was considered and rejected for a stated reason</li>
+<li>Each dependency has an answer for "slow", "down" and "wrong"</li>
+<li>Data has one owner, and copies can be rebuilt</li>
+<li>Growth of ten times breaks something you can name</li>
+<li>There's a way back, and you know the point where it ends</li>
+<li>Cost per month and the owning team are written down</li>
+</ul>
+<h4>Before an AI feature goes live</h4>
+<ul class="ck">
+<li>An eval set from real inputs, with safety cases that must all pass</li>
+<li>Model, prompt and retrieval versions are pinned and logged on every call</li>
+<li>It has a tested answer for "I don't know" and for the provider being down</li>
+<li>Untrusted text can't trigger an action by itself; risky actions need approval</li>
+<li>Spend is limited per user and per tenant, with an alert on rate</li>
+<li>Users know it's AI, can see sources, can correct it, and can reach a person</li>
+<li>Personal data in prompts and logs is minimised and expires</li>
+<li>One switch turns it off</li>
+</ul>
+<h4>During an incident</h4>
+<ul class="ck">
+<li>Say it's an incident and name who's leading</li>
+<li>What changed? Deploys, flags, config, traffic, a provider</li>
+<li>Reduce harm first: roll back, switch off, shed load, fail over</li>
+<li>Update people on a fixed rhythm, even when there's nothing new</li>
+<li>Keep a timeline as you go</li>
+<li>Confirm recovery from the user's side before closing</li>
+</ul>

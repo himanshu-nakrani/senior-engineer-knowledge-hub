@@ -1,0 +1,30 @@
+title: Search autocomplete
+about: Ten suggestions in under 100 milliseconds
+level: Core to senior
+---
+<p><strong>Requirements:</strong> suggest ten completions as someone types, in under 100 ms including the network. 100 million searches a day. New trends should show within an hour. No offensive or private suggestions.</p>
+<p><strong>Estimates:</strong> with about 6 requests for each search, that's 600 million a day: 7,000 a second, 20,000 at peak. Keep the 50 million most frequent queries. At about 50 bytes each that's 2.5 GB, so it fits in memory.</p>
+<h4>Do the work before the request</h4>
+<p>At 100 ms there's no time to rank. So for each prefix, store its ten best completions ready to send. Then a request is one lookup. "ne" and "new" are asked for constantly, and "new york wea" rarely, so store lists for short prefixes and compute the rest from a <a href="#tries-segment-trees-fenwick">trie</a> or a sorted list.</p>
+<h4>Two paths</h4>
+<ol>
+<li><strong>Building:</strong> a job reads the search logs and counts queries, giving recent days more weight. It drops blocked ones, and rare ones too, because they may identify a person. Then it writes a new index file, which servers load and switch to.</li>
+<li><strong>Trends:</strong> a stream job counts the last hour. Its small list is merged in when serving.</li>
+</ol>
+<h4>Making it feel instant</h4>
+<ul>
+<li>The client waits about 50 ms after a keystroke before asking, cancels old requests, and ignores answers that arrive late.</li>
+<li>Answers for short prefixes are the same for everybody, so cache them at the edge for a few minutes. That removes most of the traffic.</li>
+<li>Personal suggestions (your own recent searches) are kept on the device and merged there. It's faster, and private.</li>
+</ul>
+<h4>Deep dives</h4>
+<ul>
+<li><strong>Spelling mistakes:</strong> allow one wrong letter, but only after three letters, and rank exact matches first.</li>
+<li><strong>Languages:</strong> people in India type Hindi in Latin letters. Normalise, and keep several spellings pointing to one query.</li>
+<li><strong>Splitting it up:</strong> every server can hold the whole index, so just add copies. If it outgrows memory, split by hash of the first few letters, not alphabetically, because "s" is far busier than "x".</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>A suggestion turns out to be defamatory. How fast can you remove it?</summary><div>In seconds, without a rebuild. Keep a small blocklist that every server refreshes every few seconds and applies as the last step. Then clear the edge cache for the affected prefixes. The next build removes it properly, and the case is added to the tests for the filter.</div></details>
+<details><summary>How do you measure whether suggestions are good?</summary><div>Offline: hide the end of real queries and see how often the right one is in the top ten after 2, 3 and 4 letters. Online: how many keystrokes people save, and how often they pick a suggestion and are then happy with the results. Watch for a loop: suggestions get clicked because they're shown, which makes them look popular.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Work out memory for storing ten completions for every prefix up to five letters, for 500,000 such prefixes and 30 bytes each. You should get 150 MB.</p></aside>

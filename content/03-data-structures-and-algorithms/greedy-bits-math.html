@@ -1,0 +1,32 @@
+title: Greedy, bits and maths
+about: When the local best is right, and tricks with binary
+level: Core
+---
+<ul>
+<li><strong>Greedy</strong> works when a local best choice never blocks the global best. Prove it with an exchange argument: swapping your choice into any optimal solution doesn't make it worse. Examples: jump game, gas station, interval scheduling by earliest end, partition labels.</li>
+<li><strong>Bits:</strong> <code>x &amp; (x-1)</code> clears the lowest set bit, and <code>x &amp; -x</code> keeps only that bit. A number <abbr title="exclusive or: 1 where two bits differ">XOR</abbr> itself is 0, which finds the single number among pairs. <code>sub = (sub-1) &amp; mask</code> steps through every subset of a mask.</li>
+<li><strong>Maths:</strong> <abbr title="greatest common divisor">GCD</abbr> with Euclid; fast power by squaring; modular arithmetic with 10⁹+7; sieve of Eratosthenes; reservoir sampling for a random item from a stream.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import random
+def reservoir(stream):                  # uniform pick from a stream of unknown length
+    pick = None
+    for i, x in enumerate(stream, 1):
+        if random.randrange(i) == 0: pick = x
+    return pick</code></pre></div>
+<h4>An exchange argument, worked</h4>
+<p><strong>Claim:</strong> to fit the most meetings into one room, always take the one that ends first. <strong>Proof:</strong> take any optimal schedule. If its first meeting isn't the one that ends earliest, swap it for that one. The new meeting ends no later, so it can't clash with anything after it, and the count is unchanged. So some optimal schedule starts with your greedy choice. Repeat the argument on what's left.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def power(b, e, m):                      # b**e % m in O(log e)
+    r = 1
+    while e:
+        if e &amp; 1: r = r * b % m
+        b = b * b % m
+        e &gt;&gt;= 1
+    return r
+
+def sieve(n):                            # all primes up to n
+    ok = bytearray([1]) * (n + 1); ok[0:2] = b"\0\0"
+    for p in range(2, int(n ** 0.5) + 1):
+        if ok[p]: ok[p*p::p] = bytes(len(range(p*p, n + 1, p)))
+    return [i for i, v in enumerate(ok) if v]</code></pre></div><h4>Interview question</h4><div class="qa">
+<details><summary>Every number appears twice except two different ones. Find both in O(1) space.</summary><div>XOR everything: pairs cancel and you're left with a ^ b. Take its lowest set bit, a place where a and b differ. Split the numbers into two groups by that bit and XOR each group. Each group holds one of the answers and complete pairs of everything else.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Give the exchange argument for scheduling intervals by earliest end time, out loud, in under two minutes.</p></aside>

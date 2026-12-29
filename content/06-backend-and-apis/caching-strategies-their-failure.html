@@ -1,0 +1,43 @@
+title: Caching and its failure modes
+about: Stampedes, stale data and choosing what to evict
+level: Core to senior
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Pattern</th><th scope="col">Flow</th><th scope="col">Good for</th></tr></thead><tbody>
+<tr><td>Cache-aside</td><td data-l="Flow">App reads cache; on miss reads DB and fills cache</td><td data-l="Good for">Most read-heavy apps</td></tr>
+<tr><td>Read-through</td><td data-l="Flow">Cache library loads from DB itself on miss</td><td data-l="Good for">Simpler app code</td></tr>
+<tr><td>Write-through</td><td data-l="Flow">Write to cache and DB together</td><td data-l="Good for">Read-after-write consistency</td></tr>
+<tr><td>Write-back</td><td data-l="Flow">Write to cache, flush to DB later</td><td data-l="Good for">Very write-heavy; risk of loss</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def get_product(pid):
+    key = f"product:{pid}"
+    if (hit := redis.get(key)) is not None:
+        return json.loads(hit)
+    row = db.fetch_product(pid)
+    redis.set(key, json.dumps(row), ex=300 + random.randint(0, 60))  # TTL with jitter
+    return row
+
+def update_product(pid, data):
+    db.update_product(pid, data)
+    redis.delete(f"product:{pid}")      # delete, don't set: avoids racing stale writes</code></pre></div>
+<h4>Things that go wrong</h4>
+<ul>
+<li><strong>Stampede (thundering herd):</strong> a hot key expires and thousands of requests hit the database at once. Fix: a lock so one request rebuilds, serve stale while refreshing, or early probabilistic refresh.</li>
+<li><strong>Penetration:</strong> requests for keys that don't exist always miss. Fix: cache the "not found" briefly, or a Bloom filter.</li>
+<li><strong>Avalanche:</strong> many keys expire at the same moment. Fix: jitter on <abbr title="time to live: how long a copy is kept">TTL</abbr>s.</li>
+<li><strong>Stale data:</strong> decide how stale is acceptable per data type. Prices: seconds. Profile pictures: hours.</li>
+<li><strong>Hot keys:</strong> one key (a celebrity's profile) overloads one cache node. Fix: local in-process cache in front, or replicate the key.</li>
+</ul>
+<p><strong>Eviction:</strong> LRU (recently used stays), LFU (frequently used stays), TTL. <strong><abbr title="content delivery network: copies of your files near users">CDN</abbr> and HTTP caching:</strong> <code>Cache-Control: public, max-age=3600</code>, <code>ETag</code> with <code>If-None-Match</code> for 304 responses.</p>
+<h4>What a hit rate is really worth</h4>
+<p>A cache hit costs 1 ms and a database read costs 20 ms. At a 90% hit rate the average is 0.9 × 1 + 0.1 × 20 = 2.9 ms. At 99% it's 1.19 ms. The bigger effect is on the database: going from 99% to 90% sends it <strong>ten times</strong> the traffic. That's why losing a cache takes systems down, and why you should know whether your database survives a cold cache.</p>
+<h4>Keeping the cache honest</h4>
+<ul>
+<li><strong>Delete, don't update,</strong> after a write. Two concurrent updates can land in the wrong order and leave an old value in place.</li>
+<li>Even delete has a race: a reader misses, loads the old row, a writer updates and deletes, then the reader stores the old value. A TTL limits the damage. Versioned keys or change-data-capture close it.</li>
+<li><strong>Put a version in the key</strong> (<code>product:v3:123</code>) so a deploy that changes the format never reads old entries.</li>
+</ul><h4>Interview questions</h4><div class="qa">
+<details><summary>Redis vs Memcached?</summary><div>Memcached is a simple, multi-threaded key-value cache. Redis adds data structures (lists, sorted sets for leaderboards, streams), persistence, replication, Lua scripts and pub-sub. Redis is the usual default. Valkey, a copy made in 2024 when Redis changed its licence, is fully open source, and AWS and Google Cloud offer it too. For caching, the commands are the same.</div></details>
+<details><summary>How do you invalidate a cached page that depends on 30 different objects?</summary><div>Tag it. Store the page with a list of object tags and purge by tag when an object changes; many CDNs support this directly. Or build the page from smaller cached fragments, each with its own key. If neither fits, use a short TTL with stale-while-revalidate and tell the product team how stale it can be.</div></details>
+<details><summary>When should you not add a cache?</summary><div>When the slow query just needs an index, when the data changes about as often as it's read, or when a stale answer is harmful (balances, stock at checkout). A cache adds a second copy of the truth and a new way to fail. Fix the source first.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Load-test a cached endpoint, delete the hot key mid-test, and watch the database. Then add a rebuild lock and compare.</p></aside>

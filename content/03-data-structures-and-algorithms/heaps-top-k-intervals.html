@@ -1,0 +1,34 @@
+title: Heaps, top-K and intervals
+about: The largest k, a running median and meeting rooms
+level: Core
+---
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Top K frequent: keep a min-heap of size k, O(n log k)
+import heapq
+from collections import Counter
+def top_k(nums, k):
+    return [x for _, x in heapq.nlargest(k, ((c, x) for x, c in Counter(nums).items()))]
+
+# Running median with two heaps
+class Median:
+    def __init__(self): self.lo, self.hi = [], []   # lo is a max-heap (negated)
+    def add(self, x):
+        heapq.heappush(self.lo, -x)
+        heapq.heappush(self.hi, -heapq.heappop(self.lo))
+        if len(self.hi) &gt; len(self.lo): heapq.heappush(self.lo, -heapq.heappop(self.hi))
+    def get(self):
+        return -self.lo[0] if len(self.lo) &gt; len(self.hi) else (-self.lo[0] + self.hi[0]) / 2
+
+# Merge intervals: sort by start, extend or start a new one
+def merge(iv):
+    iv.sort(); out = []
+    for s, e in iv:
+        if out and s &lt;= out[-1][1]: out[-1][1] = max(out[-1][1], e)
+        else: out.append([s, e])
+    return out</code></pre></div>
+<p><strong>Meeting rooms II</strong> (minimum rooms): sort by start, keep a min-heap of end times; pop when the earliest end ≤ current start. Heap size at the end is the answer.</p>
+<h4>What a heap guarantees, and what it doesn't</h4>
+<p>A binary heap lives in an array: the children of index <em>i</em> are at 2i + 1 and 2i + 2. Only the root is guaranteed to be the smallest; the rest is partly ordered. Push and pop cost O(log n). Building a heap from n items with <code>heapify</code> costs O(n), not O(n log n), because most nodes sit near the bottom and barely move.</p>
+<p><strong>Removing from the middle</strong> isn't supported directly. Use lazy deletion: mark the entry as dead and skip it when it reaches the top. Dijkstra's "ignore if the distance is stale" line is exactly this.</p><p><strong>Practise:</strong> kth largest element (also quickselect, average O(n)), merge K sorted lists, task scheduler, insert interval, non-overlapping intervals, employee free time, K closest points.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>Insert an interval into a sorted, non-overlapping list. What are the three phases?</summary><div>Copy every interval that ends before the new one starts. Merge every interval that overlaps it, by taking the smaller start and the larger end. Copy the rest. O(n), and no sorting, since the list is already sorted.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write the running median class from memory and test it on 5, 2, 8, 1. The medians should be 5, 3.5, 5, 3.5.</p></aside>

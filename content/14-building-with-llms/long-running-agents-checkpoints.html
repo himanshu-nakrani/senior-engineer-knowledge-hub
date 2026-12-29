@@ -1,0 +1,62 @@
+title: Long-running agents
+about: Survive a crash at step 21
+level: AI
+---
+<p>A chat reply takes seconds, and if it fails the user asks again. An agent that reads 300 contracts takes forty minutes, costs real money, and will at some point be interrupted: a deployment, a rate limit, a crash. This is a distributed systems problem more than an AI one.</p>
+<h4>The central idea: write down every finished step</h4>
+<p>Run the job as a list of steps and save each result before starting the next. After a crash, run the same code from the top. Finished steps return their saved result at once, and work continues from the first one that isn't there.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import json, sqlite3
+
+class Run:
+    """Remembers finished steps, so a crashed run can start again from the top."""
+    def __init__(self, db, run_id):
+        self.db, self.id, self.n = db, run_id, 0
+        db.execute("""CREATE TABLE IF NOT EXISTS steps
+                      (run TEXT, n INT, name TEXT, result TEXT, PRIMARY KEY (run, n))""")
+
+    def step(self, name, fn, *args):
+        self.n += 1
+        row = self.db.execute("SELECT name, result FROM steps WHERE run = ? AND n = ?",
+                              (self.id, self.n)).fetchone()
+        if row:
+            if row[0] != name:
+                raise RuntimeError(
+                    f"step {self.n} was {row[0]!r}, now {name!r}: code changed mid-run")
+            return json.loads(row[1])                 # finished earlier: don't do it again
+        result = fn(*args, idempotency_key=f"{self.id}:{self.n}")  # same key on every retry
+        with self.db:
+            self.db.execute("INSERT INTO steps VALUES (?, ?, ?, ?)",
+                            (self.id, self.n, name, json.dumps(result)))
+        return result</code></pre></div>
+<p>Used like this, a crash in the third step repeats neither the search nor the email:</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def job(run):
+    papers = run.step("search", search, "churn in telecoms")
+    run.step("email", send_email, f"Found {len(papers)} papers, starting now")
+    return run.step("summarise", summarise, papers)</code></pre></div>
+<h4>The gap you can't close, and what to do about it</h4>
+<p>The process can die after the email is sent and before the row is saved. On the next run that step happens again. You can't make the two atomic, so make the repeat harmless: send the same <strong>idempotency key</strong> every time, and let the receiver ignore the second one. If the receiver doesn't support keys, check first ("was this already sent?"), or have a person confirm.</p>
+<h4>What else it needs</h4>
+<div class="tw"><table><thead><tr><th scope="col">Problem</th><th scope="col">Answer</th></tr></thead><tbody>
+<tr><td>Two workers pick up the same run</td><td>A lease with an expiry, and a <a href="#consensus-leader-election-locks">fencing token</a> on writes</td></tr>
+<tr><td>It waits a day for someone's approval</td><td>Save the state and stop the process. The approval starts it again. Don't keep a worker waiting</td></tr>
+<tr><td>You deploy new code during a run</td><td>Store the code version with the run, and finish old runs on old code. The name check above catches the mistake</td></tr>
+<tr><td>The model goes round in circles</td><td>Limits on steps, tokens, money and time, checked before each step</td></tr>
+<tr><td>One of 300 documents can't be read</td><td>Record the failure and carry on. The report says "298 of 300 read" and names the two</td></tr>
+<tr><td>The context fills up</td><td>Each document is read in a clean context and returns a short, structured note. The main agent sees only notes</td></tr>
+<tr><td>The user wants to see progress</td><td>Read it from the step table. It's already there</td></tr>
+</tbody></table></div>
+<p>Model calls aren't repeatable: ask twice and you get two answers. That's why you save the answer rather than recompute it. Otherwise step 9 could be built on a plan that no longer exists.</p>
+<p>Workflow engines such as Temporal and DBOS, and LangGraph's checkpointers, do this for you. Use one in production. In an interview, explain the idea first and the product second.</p>
+<h4>Evaluating a whole run</h4>
+<ul>
+<li><strong>The result:</strong> is the report right and complete against a case a person has done?</li>
+<li><strong>The citations:</strong> does each claim follow from the passage it points to? Check claims one at a time.</li>
+<li><strong>The path:</strong> steps, cost, time, repeated calls, and how often a person had to step in.</li>
+<li><strong>Recovery:</strong> stop the run after every single step, resume it, and compare the result and the side effects.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>An agent reviews hundreds of legal documents and dies at step 21. Design it so that's fine.</summary><div>Save each step's result under a run ID and step number, so resuming skips the first twenty. Give every outside action an idempotency key made from those two values. Process documents independently and store a structured note with passage references for each, so one failure costs one document. A lease makes sure only one worker continues the run. Budgets stop it from running forever. The user sees partial results, clearly marked as partial. Then test it by killing it on purpose at every step.</div></details>
+<details><summary>Why not simply retry the whole job?</summary><div>Cost and correctness. You'd pay for twenty steps again, and you'd repeat their side effects. The model may also choose a different plan the second time, so half the outputs would come from one plan and half from another. Restarting is fine when a job is short, cheap, and changes nothing outside itself. Many are, so check before you build anything clever.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Keeping the state only in the process.</li><li>Saving after several steps instead of each one.</li><li>New idempotency keys on every retry.</li><li>Reporting success when some inputs were skipped.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Take any script of yours with five steps, one of which sends something. Make it safe to kill at any line and run again, then prove it with a test that kills it after each step.</p></aside>

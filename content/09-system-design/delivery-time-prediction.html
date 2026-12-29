@@ -1,0 +1,31 @@
+title: Delivery time prediction
+about: Promise a percentile, not an average
+level: AI
+---
+<p><strong>The decision:</strong> show "arrives in 31 minutes" before the customer orders, and update it until the food arrives. It decides whether they order, which rider is sent, and how angry they'll be.</p>
+<h4>Being late is worse than being early</h4>
+<p>Predict the average and you're late about half the time. Suppose being a minute late hurts four times as much as a minute early. Then promise the 80th percentile: 4 ÷ (4 + 1). Predict several percentiles with quantile loss. Show one to the customer, and use the middle one to choose a rider.</p>
+<p>But don't just promise more time. A longer time loses orders. So the promise is a business setting on top of an honest prediction, and you test it by experiment.</p>
+<h4>Split the time into parts</h4>
+<div class="tw"><table><thead><tr><th scope="col">Part</th><th scope="col">What it depends on</th></tr></thead><tbody>
+<tr><td>Kitchen</td><td>Dishes, orders already waiting there, this kitchen's record at this hour</td></tr>
+<tr><td>Finding a rider</td><td>Free riders nearby, orders waiting, rain</td></tr>
+<tr><td>Ride to the restaurant and wait</td><td>Distance on real roads, traffic</td></tr>
+<tr><td>Ride to the customer, and the last 100 metres</td><td>Traffic, and the building: a tower with a gate takes six minutes more</td></tr>
+</tbody></table></div>
+<p>One model for the total is simpler and slightly more accurate at the start. Separate parts let you update the time as each one finishes, tell you <em>which</em> part is slow, and can be reused. Many teams have both: parts, with a final model that corrects their sum.</p>
+<h4>Data traps</h4>
+<ul>
+<li>Cancelled orders are missing, and they're often the slow ones. Leaving them out makes you too optimistic.</li>
+<li>Riders press "delivered" early or late. Use the phone's position to correct it.</li>
+<li>Your prediction changes what happens: tell the kitchen "20 minutes" and it aims for 20.</li>
+</ul>
+<h4>Measuring</h4>
+<p>Average error in minutes, the share that's more than 10 minutes late, and whether 80% really arrive within the 80% promise. Look by city, by hour and when it rains, because the average of a quiet afternoon hides Friday evening. In the online test, watch orders, cancellations and complaints together.</p>
+<h4>Serving</h4>
+<p>One screen shows 50 restaurants, so that's 50 predictions within 100 ms. Compute slow things in advance (kitchen speed, road times between areas), refresh them every minute, and score all 50 in one batch. If the model isn't available, show distance plus this restaurant's usual time.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Heavy rain starts and every prediction is 15 minutes short. How does the system cope?</summary><div>Features that describe <em>now</em> must react: free riders, orders waiting, and the average error over the last 20 minutes in this area. That last one is a simple and strong correction, because if everyone nearby has been 12 minutes late, the next order will be too. Until the model has seen enough rain, add a safety margin by rule.</div></details>
+<details><summary>Different users on the same screen could be shown different times. Would you test that?</summary><div>Carefully. Orders share riders, so giving one group shorter times brings more orders and slows down the other group too, and the comparison is spoiled. Switch whole areas or time slots between versions instead. And don't show two people at the same table different times for the same order.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write quantile loss as a formula or as code, and explain why its best constant answer at 0.8 is the 80th percentile.</p></aside>

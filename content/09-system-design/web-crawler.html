@@ -1,0 +1,31 @@
+title: Web crawler
+about: A billion pages, politely
+level: Senior
+---
+<p><strong>Requirements:</strong> fetch a billion pages a month for a search index, come back to important pages more often, obey each site's rules, and never overload anyone.</p>
+<p><strong>Estimates:</strong> a billion a month is about 390 pages a second. At 100 KB each that's 39 MB a second and 100 TB a month before compression. CPU is easy. Waiting for slow servers is the real work, so use asynchronous fetchers with thousands of connections each.</p>
+<h4>The heart of it: the queue of addresses</h4>
+<p>One queue fails immediately. A page links to 200 others on the same site, so you'd send hundreds of requests to one small server. Use two levels:</p>
+<ol>
+<li><strong>By importance:</strong> several queues; better pages are taken more often.</li>
+<li><strong>By site:</strong> one queue for each host, with the time it may next be contacted. A heap ordered by that time tells a worker whose turn it is.</li>
+</ol>
+<p>Assign each host to one worker by hashing its name. Then politeness is a local decision, and the connection, the DNS answer and the robots.txt rules can all be reused.</p>
+<h4>Not doing work twice</h4>
+<ul>
+<li><strong>Same address:</strong> normalise it first (lower-case host, no fragment, sorted parameters). Then a Bloom filter: 10 billion addresses with 1% false positives take 12 GB. A false positive means missing one page, which is acceptable here.</li>
+<li><strong>Same content:</strong> compare a hash of the text. For near-copies, use SimHash, where similar texts get similar hashes.</li>
+<li><strong>Not changed:</strong> send <code>If-Modified-Since</code> or the ETag, and get a short 304 back.</li>
+</ul>
+<h4>The web fights back</h4>
+<div class="tw"><table><thead><tr><th scope="col">Problem</th><th scope="col">Protection</th></tr></thead><tbody>
+<tr><td>Endless pages, such as a calendar with a "next month" link</td><td>Limits on depth, address length and pages per site; stop when content repeats</td></tr>
+<tr><td>A 10 GB file, or a server that sends one byte a second</td><td>Limits on size and total time</td></tr>
+<tr><td>An address that points inside your own network</td><td>Check the resolved IP address before connecting, and again after each redirect</td></tr>
+<tr><td>Pages built by JavaScript</td><td>Render only when the plain page is almost empty; it costs far more</td></tr>
+</tbody></table></div>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How do you decide when to visit a page again?</summary><div>Learn from its history. If it had changed at the last visit, halve the interval; if not, lengthen it, within limits. Multiply by importance. A news homepage ends up at minutes, an old article at months. Sitemaps and feeds tell you directly for sites that provide them.</div></details>
+<details><summary>A worker crashes. What's lost?</summary><div>Nothing that matters, if the queue is durable. Addresses given to it have a lease; when it runs out they're handed to another worker, so a page may be fetched twice, which is harmless. Its hosts move to the next worker on the hash ring. The new one must be careful for the first minute, because it doesn't know when each site was last contacted, so store that time too.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write the code for "whose turn is it?": a heap of (time allowed, host) with add, take, and finish. Test that no host is contacted twice within its delay.</p></aside>

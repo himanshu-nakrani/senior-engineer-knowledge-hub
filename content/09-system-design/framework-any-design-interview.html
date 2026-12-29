@@ -1,0 +1,43 @@
+title: The framework for any design interview
+about: Seven steps, with a time for each
+level: Core to senior
+asked: System design came up in 16 of 59 AI interview reports
+---
+<ol>
+<li><strong>Requirements (5 min).</strong> Functional: the 3–5 core features. Non-functional: scale (daily users, requests per second), latency target, availability, consistency needs, read/write ratio. Write down what's out of scope.</li>
+<li><strong>Estimates (3–5 min).</strong> Requests per second, storage over 5 years, bandwidth, cache size. Only the numbers that change the design.</li>
+<li><strong>API (3 min).</strong> The main endpoints with inputs and outputs.</li>
+<li><strong>Data model (5 min).</strong> Main entities, keys, which database and why.</li>
+<li><strong>High-level design (10 min).</strong> Clients, load balancer, services, caches, databases, queues. Walk one request end to end.</li>
+<li><strong>Deep dives (15 min).</strong> The 2–3 hardest parts. This is where seniors show depth: hot keys, consistency, fan-out, failure modes.</li>
+<li><strong>Wrap up (3 min).</strong> Bottlenecks, monitoring, what changes at 10x, what you'd build first.</li>
+</ol>
+<h4>Estimation cheat sheet</h4>
+<ul>
+<li>1 day ≈ 86,400 s ≈ <strong>10⁵ s</strong>. So 1M requests/day ≈ 12 req/s; 100M/day ≈ 1,200 req/s average. Peak is often 2–5x average.</li>
+<li>Sizes: a tweet-like record ~300 bytes; a metadata row ~1 KB; a photo ~200 KB–2 MB; a minute of HD video ~50–100 MB.</li>
+<li>One well-tuned Postgres box: thousands to tens of thousands of simple queries/s. One Redis node: ~100k ops/s. One app server: hundreds to thousands of req/s depending on work.</li>
+<li>Powers of two: 2¹⁰ ≈ 1 thousand (KB), 2²⁰ ≈ 1 million (MB), 2³⁰ ≈ 1 billion (GB), 2⁴⁰ ≈ 1 trillion (TB).</li>
+</ul>
+<h4>Worked estimate: a photo app</h4>
+<p>10M daily users; each uploads 0.2 photos and views 50 a day.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Quantity</th><th scope="col">Working</th><th scope="col">What it tells you</th></tr></thead><tbody>
+<tr><td>Uploads</td><td data-l="Working">2M a day ≈ 23/s average, ~100/s peak</td><td data-l="What it tells you">Writes are modest</td></tr>
+<tr><td>Views</td><td data-l="Working">500M a day ≈ 5,800/s average, ~20k/s peak</td><td data-l="What it tells you">Read heavy, so a CDN is essential</td></tr>
+<tr><td>Photo storage</td><td data-l="Working">2M × 1 MB = 2 TB a day ≈ 730 TB a year</td><td data-l="What it tells you">Object storage, plus thumbnails and replicas</td></tr>
+<tr><td>Metadata</td><td data-l="Working">2M rows × 1 KB = 2 GB a day ≈ 730 GB a year</td><td data-l="What it tells you">One Postgres, partitioned by month, is enough to start; shard later</td></tr>
+</tbody></table></div>
+<h4>What changes between a pass and a senior pass</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Moment</th><th scope="col">Mid-level answer</th><th scope="col">Senior answer</th></tr></thead><tbody>
+<tr><td>Requirements</td><td data-l="Mid-level answer">Lists features</td><td data-l="Senior answer">Picks three, says why, and names what's out</td></tr>
+<tr><td>Numbers</td><td data-l="Mid-level answer">Calculates everything</td><td data-l="Senior answer">Calculates the one that changes the design: "2 TB a day rules out a single database"</td></tr>
+<tr><td>Choosing technology</td><td data-l="Mid-level answer">"I'll use Kafka"</td><td data-l="Senior answer">"I need replay and several consumers, so a log; Kafka is the usual one"</td></tr>
+<tr><td>Failure</td><td data-l="Mid-level answer">Waits to be asked</td><td data-l="Senior answer">"If this queue backs up, users see X. I'd alert on its age"</td></tr>
+<tr><td>Trade-offs</td><td data-l="Mid-level answer">Presents one design</td><td data-l="Senior answer">Shows the option not taken and what would change their mind</td></tr>
+</tbody></table></div>
+<h4>Ten questions to ask about any box you draw</h4>
+<p>What happens if it's down? Slow? If it receives the same message twice? What's its busiest key? What does it store, and for how long? How does it scale? How is it deployed without downtime? Who's allowed to call it? How would you know it's broken? What does it cost?</p><h4>Interview questions</h4><div class="qa">
+<details><summary>The interviewer keeps saying "it's up to you". What are they testing?</summary><div>Whether you can turn a vague problem into a scoped one. State an assumption, say why it's reasonable, and move on: "I'll assume 10 million daily users, mostly reading, because that's what makes the feed interesting. Tell me if you had something else in mind." Asking twenty questions is as weak as asking none.</div></details>
+<details><summary>How do you estimate the number of servers?</summary><div>Peak requests per second ÷ what one server handles at a safe load, then add spare. For 20,000 requests a second at 500 per server, that's 40. Running at 60% gives 67, and surviving the loss of one of three zones means 100. Show the steps; nobody checks the exact number.</div></details>
+</div><aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Diving into a database choice before requirements.</li><li>Drawing 20 boxes without explaining any.</li><li>Ignoring failure.</li><li>Never stating a trade-off.</li><li>Not checking in with the interviewer.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Set a 45-minute timer and run a design you have never seen through all seven steps, out loud. Note which step ran over.</p></aside>

@@ -1,0 +1,60 @@
+title: Tries, segment trees and Fenwick trees
+about: Prefix search, and range questions mixed with updates
+level: Core to senior
+---
+<h4>Trie (prefix tree)</h4>
+<p>Each node is one character; a path from the root spells a prefix. Lookup and insert cost O(length of word), independent of how many words are stored. It's the backbone of autocomplete and of "word search II" style problems.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class Trie:
+    def __init__(self):
+        self.root = {}
+    def insert(self, word):
+        node = self.root
+        for ch in word:
+            node = node.setdefault(ch, {})
+        node["$"] = True                      # end-of-word marker
+    def _walk(self, s):
+        node = self.root
+        for ch in s:
+            if ch not in node: return None
+            node = node[ch]
+        return node
+    def search(self, word):
+        n = self._walk(word); return bool(n and "$" in n)
+    def starts_with(self, prefix):
+        return self._walk(prefix) is not None</code></pre></div>
+<p><strong>For autocomplete at scale,</strong> store the top 5–10 suggestions at every node (precomputed from query logs), so a request is a single walk with no searching below the node.</p>
+<h4>Fenwick tree (binary indexed tree)</h4>
+<p>Prefix sums with point updates, both in O(log n), in a few lines. Each index is responsible for a block whose size is its lowest set bit.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class Fenwick:
+    def __init__(self, n): self.t = [0] * (n + 1)
+    def add(self, i, delta):                  # 1-indexed
+        while i &lt; len(self.t):
+            self.t[i] += delta; i += i &amp; -i
+    def prefix(self, i):                      # sum of 1..i
+        s = 0
+        while i &gt; 0:
+            s += self.t[i]; i -= i &amp; -i
+        return s
+    def range(self, l, r): return self.prefix(r) - self.prefix(l - 1)</code></pre></div>
+<h4>Segment tree</h4>
+<p>A binary tree over the array where each node stores an aggregate (sum, min, max, gcd) of its range. Queries and updates are O(log n). More flexible than Fenwick: it handles min/max, and with <em>lazy propagation</em> it supports "add v to a whole range" efficiently.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>class SegTree:                                # range-min query, point update
+    def __init__(self, a):
+        self.n = len(a); self.t = [float("inf")] * (2 * self.n)
+        self.t[self.n:] = a
+        for i in range(self.n - 1, 0, -1): self.t[i] = min(self.t[2*i], self.t[2*i+1])
+    def update(self, i, v):
+        i += self.n; self.t[i] = v
+        while i &gt; 1:
+            i //= 2; self.t[i] = min(self.t[2*i], self.t[2*i+1])
+    def query(self, l, r):                    # min over [l, r)
+        res, l, r = float("inf"), l + self.n, r + self.n
+        while l &lt; r:
+            if l &amp; 1: res = min(res, self.t[l]); l += 1
+            if r &amp; 1: r -= 1; res = min(res, self.t[r])
+            l //= 2; r //= 2
+        return res</code></pre></div>
+<p><strong>Practise:</strong> implement trie, word search II, design add and search words, range sum query mutable, count of smaller numbers after self, my calendar III.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>When do you pick a sorted list, a Fenwick tree or a segment tree?</summary><div>If the data never changes, a prefix-sum array answers range sums in O(1). If values change and you need sums or counts, use a Fenwick tree: shorter code and less memory. If you need min or max, or updates over whole ranges, use a segment tree.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Implement the Fenwick tree from memory, then use it to solve "count of smaller numbers after self".</p></aside>

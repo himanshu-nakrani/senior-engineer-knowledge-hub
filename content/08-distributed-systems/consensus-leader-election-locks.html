@@ -1,0 +1,26 @@
+title: Consensus, leader election and locks
+about: Raft, leases and fencing tokens
+level: Senior
+---
+<p><strong>Consensus</strong> lets a group of nodes agree on a value (or a log of values) even when some fail. It's the base of leader election, configuration stores and strongly consistent databases.</p><figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="Raft leader replicating a log entry to followers" role="img" viewBox="0 0 760 200">
+<rect class="bxa" height="56" rx="6" width="160" x="300" y="15"></rect><text text-anchor="middle" x="380" y="40">Leader (term 7)</text><text class="sm" text-anchor="middle" x="380" y="58">appends "set x=5" to log</text>
+<rect class="bx" height="50" rx="6" width="140" x="40" y="130"></rect><text text-anchor="middle" x="110" y="160">Follower A ✓</text>
+<rect class="bx" height="50" rx="6" width="140" x="230" y="130"></rect><text text-anchor="middle" x="300" y="160">Follower B ✓</text>
+<rect class="bx" height="50" rx="6" width="140" x="420" y="130"></rect><text text-anchor="middle" x="490" y="160">Follower C (slow)</text>
+<rect class="bxs" height="50" rx="6" width="140" x="600" y="130"></rect><text text-anchor="middle" x="670" y="160">Follower D (down)</text>
+<path class="ln" d="M330 71 L130 128" marker-end="url(#ar)"></path><path class="ln" d="M360 71 L305 128" marker-end="url(#ar)"></path><path class="ln" d="M400 71 L485 128" marker-end="url(#ar)"></path><path class="ln" d="M440 71 L660 128" marker-end="url(#ar)"></path>
+<text class="sm" x="560" y="40">Leader + A + B = 3 of 5 = majority</text><text class="sm" x="560" y="58">→ entry is committed</text>
+</svg></div><figcaption>Raft commits an entry once a majority stores it, so the cluster keeps working with two of five nodes slow or down.</figcaption></figure>
+<h4>Raft in plain words</h4>
+<ol><li>Each node is a follower, candidate or leader. Time is split into numbered <strong>terms</strong>.</li><li>If a follower hears nothing from a leader before a random timeout, it becomes a candidate and asks for votes. A majority makes it leader for that term.</li><li>The leader appends client commands to its log and sends them to followers. Once a majority stores an entry, it's <strong>committed</strong> and applied.</li><li>A node only votes for a candidate whose log is at least as up to date, so committed entries are never lost.</li><li>With 5 nodes the cluster survives 2 failures; with 3 nodes, 1. A minority partition can't elect a leader, so it can't accept writes. That's the CP choice.</li></ol>
+<p>You'll rarely implement Raft, but you'll rely on it through <strong>etcd</strong> (Kubernetes), <strong>Consul</strong>, and databases like CockroachDB and TiDB. <strong>ZooKeeper</strong> uses a close relative called Zab.</p>
+<h4>Distributed locks and fencing</h4>
+<p>A lock with an expiry (Redis <code>SET key val NX PX 30000</code>) can expire while the holder is paused (a long <abbr title="garbage collection">GC</abbr> pause), so two holders think they own it. The fix is a <strong>fencing token</strong>: the lock service hands out an increasing number with each grant, and the storage rejects writes carrying an older token than it has seen.</p>
+<p><strong>Split brain:</strong> two nodes both believe they're leader. Prevented by majority quorums and fencing.</p>
+<h4>What consensus costs</h4>
+<p>Every commit needs a round trip from the leader to a majority, plus a disk sync on each. Inside one region that's a few milliseconds. Across three continents it's 100 ms or more. So keep the consensus group small (3 or 5 nodes) and close together, and use it for small, important facts: who the leader is, which shard lives where, configuration. Keep the bulk data path out of it, or split the data into many groups, each with its own leader, as CockroachDB and TiDB do.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>Why do clusters use an odd number of nodes?</summary><div>A majority of 4 is 3, same fault tolerance as 3 nodes (survives 1 failure) but more cost. Odd sizes give the most failures tolerated per node.</div></details>
+<details><summary>Can you use a Redis lock to make sure a payment runs only once?</summary><div>Not by itself. The lock can expire while you're paused, or be lost in a failover. Use it to reduce duplicate work, and let the database make duplicates harmless with a unique key. The rule: if breaking the lock only wastes effort, Redis is fine; if it corrupts data, you need a fencing token or a constraint where the data lives.</div></details>
+<details><summary>A three-node etcd cluster loses two nodes. What still works?</summary><div>Writes stop, because one node isn't a majority. Kubernetes can't schedule or change anything, but pods that are already running carry on. Default reads fail too, since they need a majority to prove they're current. Bring a node back, or restore from a snapshot as a last resort.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Explain on paper what a five-node Raft cluster does when it splits three and two, and when the split heals.</p></aside>

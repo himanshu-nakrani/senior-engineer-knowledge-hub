@@ -1,0 +1,29 @@
+title: Transactions, isolation and locking
+about: Which anomalies each level allows, and how to stop them
+level: Core to senior
+---
+<p><strong>ACID:</strong> Atomicity (all or nothing), Consistency (constraints hold), Isolation (concurrent transactions don't see each other's half-done work), Durability (committed data survives a crash, via the write-ahead log).</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Isolation level</th><th scope="col">Prevents</th><th scope="col">Still allows</th></tr></thead><tbody>
+<tr><td>Read uncommitted</td><td data-l="Prevents">—</td><td data-l="Still allows">Dirty reads</td></tr>
+<tr><td>Read committed (Postgres default)</td><td data-l="Prevents">Dirty reads</td><td data-l="Still allows">Non-repeatable reads, phantoms, lost updates</td></tr>
+<tr><td>Repeatable read / snapshot (MySQL default)</td><td data-l="Prevents">Non-repeatable reads; in Postgres also phantoms and lost updates</td><td data-l="Still allows">Write skew; in MySQL also lost updates unless you lock the row</td></tr>
+<tr><td>Serializable</td><td data-l="Prevents">All anomalies</td><td data-l="Still allows">Slower, transactions may abort and need retry</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Lost update:</strong> two transactions read balance 100, both add 10, both write 110. Fix with <code>UPDATE accounts SET bal = bal + 10</code> (atomic), <code>SELECT ... FOR UPDATE</code> (pessimistic lock), or a version column (optimistic).</li>
+<li><strong>Write skew:</strong> two doctors each check "at least one other doctor is on call" and both go off call. Only serializable isolation or explicit locking prevents it.</li>
+<li><strong><abbr title="multi-version concurrency control">MVCC</abbr>:</strong> Postgres and MySQL keep multiple versions of rows so readers don't block writers. Old versions are cleaned up later (VACUUM in Postgres).</li>
+</ul>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>-- Optimistic concurrency with a version column
+UPDATE products SET stock = stock - 1, version = version + 1
+WHERE id = 7 AND version = 12 AND stock &gt; 0;
+-- 0 rows updated means someone else changed it: re-read and retry</code></pre></div>
+<h4>Deadlocks in the database</h4>
+<p>Transaction 1 locks account A then wants B. Transaction 2 locked B and wants A. The database notices, kills one and returns an error. Always touch rows in the same order (<code>ORDER BY id</code> in your <code>SELECT ... FOR UPDATE</code>), keep transactions short, and retry the one that was killed. A few deadlocks under load are normal; code that can't retry them is the bug.</p>
+<h4>How Postgres does serializable</h4>
+<p>It doesn't lock everything. It runs transactions on snapshots, tracks which ones read data that others wrote, and aborts one when the pattern could produce a result no serial order would. You pay in retries, not waiting. So any code using serializable needs a retry loop around the <em>whole</em> transaction, including the reads that led to its decision.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>How do you prevent two people booking the same seat?</summary><div>A unique constraint on (show_id, seat_id) in the bookings table is the final guarantee. For holds, use a conditional update (<code>UPDATE seats SET held_by = ?, held_until = now() + interval '10 minutes' WHERE id = ? AND (held_by IS NULL OR held_until &lt; now())</code>) and check rows affected. Redis locks with expiry can reduce contention, but the database constraint is the source of truth.</div></details>
+<details><summary>Why shouldn't you call another service inside a transaction?</summary><div>Your locks are held for as long as the call takes, and your connection is tied up. If the service hangs for 30 seconds, everyone needing those rows waits 30 seconds. And if you then roll back, the outside effect has already happened. Commit your intent first, call, then record the result.</div></details>
+<details><summary>Transfer money between two accounts. Write the safe version.</summary><div>In one transaction, lock both rows in ID order, check the balance, then update both and insert two ledger rows. Or skip the explicit lock: <code>UPDATE accounts SET bal = bal - 100 WHERE id = 1 AND bal &gt;= 100</code>, and roll back if it changed no rows. A <code>CHECK (bal &gt;= 0)</code> constraint is a last line of defence.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Open two <code>psql</code> sessions and reproduce a lost update, then fix it three ways: atomic update, row lock, version column.</p></aside>

@@ -1,0 +1,87 @@
+title: Tool use and agents
+about: The loop, good tools, limits and approval
+level: AI
+asked: Agents and MCP came up in 17 of 59 AI interview reports
+---
+<figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="Agent loop: the model answers or calls a tool; risky calls pass an approval gate; results go back to the model" role="img" viewBox="0 0 760 212">
+<rect class="bx" height="50" rx="6" width="132" x="10" y="84"></rect><text text-anchor="middle" x="76" y="105">Goal and context</text><text class="sm" text-anchor="middle" x="76" y="122">instructions, tools</text>
+<rect class="bxa" height="50" rx="6" width="140" x="196" y="84"></rect><text text-anchor="middle" x="266" y="105">Model decides</text><text class="sm" text-anchor="middle" x="266" y="122">answer or call a tool</text>
+<rect class="bxg" height="50" rx="6" width="140" x="610" y="10"></rect><text text-anchor="middle" x="680" y="31">Final answer</text><text class="sm" text-anchor="middle" x="680" y="48">or step limit reached</text>
+<rect class="bxs" height="50" rx="6" width="130" x="416" y="84"></rect><text text-anchor="middle" x="481" y="105">Approval gate</text><text class="sm" text-anchor="middle" x="481" y="122">risky actions only</text>
+<rect class="bx" height="50" rx="6" width="140" x="610" y="84"></rect><text text-anchor="middle" x="680" y="105">Your code runs it</text><text class="sm" text-anchor="middle" x="680" y="122">validated, scoped</text>
+<path class="ln" d="M142 109 H193" marker-end="url(#ar)"></path><path class="ln" d="M336 109 H413" marker-end="url(#ar)"></path><text class="sm" text-anchor="middle" x="374" y="101">tool call</text>
+<path class="ln" d="M546 109 H607" marker-end="url(#ar)"></path>
+<path class="ln" d="M266 84 V35 H607" marker-end="url(#ar)"></path><text class="sm halo" text-anchor="middle" x="440" y="39">no tool needed</text>
+<path class="ln" d="M680 134 V186 H266 V137" marker-end="url(#ar)"></path><text class="sm halo" text-anchor="middle" x="473" y="190">result or error goes back to the model</text>
+</svg></div><figcaption>Every agent is this loop. Reliability comes from the tools, the limits and the approval gate.</figcaption></figure>
+<p><strong>Function calling:</strong> you describe tools (name, description, JSON schema of arguments). The model replies with a structured request to call one; your code runs it and sends the result back; the model continues. The model never executes anything itself.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>tools = [{
+  "name": "get_order_status",
+  "description": "Look up the current status of one of the signed-in customer's orders. "
+                 "Use when the customer asks where an order is.",
+  "input_schema": {"type": "object",
+                   "properties": {
+                       "order_id": {"type": "string", "description": "e.g. OD12345"}},
+                   "required": ["order_id"]}
+}]
+
+async def run_agent(user_msg, user, max_steps=8):
+    messages = [{"role": "user", "content": user_msg}]
+    for step in range(max_steps):                        # hard stop
+        resp = await llm.chat_with_tools(SYSTEM, messages, tools)
+        if not resp.tool_calls:
+            return resp.text                             # model is done
+        messages.append(resp.as_message())
+        for call in resp.tool_calls:
+            try:
+                args = validate(call.name, call.arguments)          # schema check
+                if needs_approval(call.name) and not await user_approves(user, call):
+                    result = {"error": "The user declined this action."}
+                else:
+                    # user's own permissions
+                    result = await TOOLS[call.name](user=user, **args)
+            except Exception as e:
+                result = {"error": str(e)}               # let the model recover
+            messages.append(tool_result(call.id, result))
+            trace(step, call, result)
+    return "I couldn't finish this; handing over to a person."</code></pre></div>
+<h4>Workflows vs agents</h4>
+<p>A <strong>workflow</strong> runs fixed steps you wrote, with LLM calls inside. An <strong>agent</strong> lets the model choose the steps in a loop. Agents handle open-ended tasks but cost more, are slower and less predictable. Use the simplest thing that works: a single call, then a workflow, then an agent.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Pattern</th><th scope="col">What it is</th><th scope="col">Example</th></tr></thead><tbody>
+<tr><td>Prompt chaining</td><td data-l="What it is">Output of one call feeds the next, with checks between</td><td data-l="Example">Outline → draft → edit</td></tr>
+<tr><td>Routing</td><td data-l="What it is">Classify, then send to a specialised prompt or model</td><td data-l="Example">Easy questions to a small model, hard to a large one</td></tr>
+<tr><td>Parallelisation</td><td data-l="What it is">Split into independent parts, or run several attempts and vote</td><td data-l="Example">Review code for security, style and bugs at once</td></tr>
+<tr><td>Orchestrator-workers</td><td data-l="What it is">A lead model plans and delegates sub-tasks to workers</td><td data-l="Example">Research across many sources</td></tr>
+<tr><td>Evaluator-optimiser</td><td data-l="What it is">One model produces, another critiques, repeat</td><td data-l="Example">Translation, code with tests</td></tr>
+<tr><td>Autonomous agent</td><td data-l="What it is">Loop of plan, act with tools, observe, until done</td><td data-l="Example">Coding agents, computer-use agents</td></tr>
+</tbody></table></div>
+<h4>Making agents reliable</h4>
+<ul>
+<li><strong>Tool design matters most:</strong> clear names and descriptions, few overlapping tools, helpful error messages, results trimmed to what the model needs.</li>
+<li>Step limits, timeouts, budget limits, and loop detection.</li>
+<li>Checkpoints so long tasks can resume.</li>
+<li><strong>Memory:</strong> short-term (the conversation, summarised when long), long-term (a store of facts or past results retrieved when relevant), and working notes files for long tasks.</li>
+<li><strong>Multi-agent systems</strong> help when sub-tasks are independent and parallel (research), but add coordination cost and failure points. Don't default to them.</li>
+<li><strong>Model Context Protocol (MCP):</strong> an open standard for exposing tools, data and prompts to AI apps through servers, so one integration works across many clients.</li>
+<li>Approval gates for anything that spends money, sends messages, or deletes data.</li>
+</ul>
+<h4>The same tool, badly and well designed</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col"><span class="sr">Aspect</span></th><th scope="col">Hard for a model</th><th scope="col">Easier</th></tr></thead><tbody>
+<tr><td>Name</td><td data-l="Hard for a model"><code>query_db(sql)</code></td><td data-l="Easier"><code>search_orders(customer_email, status, since)</code></td></tr>
+<tr><td>Result</td><td data-l="Hard for a model">200 rows with 40 columns</td><td data-l="Easier">The 10 best matches, 5 useful fields, and "42 more; narrow by date"</td></tr>
+<tr><td>Error</td><td data-l="Hard for a model"><code>Error 400</code></td><td data-l="Easier">"since must look like 2026-12-29. You sent 'last week'."</td></tr>
+<tr><td>Effect</td><td data-l="Hard for a model">Refunds immediately</td><td data-l="Easier"><code>prepare_refund</code> returns a summary; a person confirms</td></tr>
+</tbody></table></div>
+<p>Test tools the way you'd test an interface for people: watch the model use them, see where it hesitates, and change the tool rather than adding another warning to the prompt.</p>
+<h4>Long tasks</h4>
+<ul>
+<li>Keep a plan file and update it after each step, so a fresh context can pick up the work.</li>
+<li>Clear old tool results once they've been used. They're most of the tokens and rarely needed again.</li>
+<li>Give sub-tasks to a separate agent with a clean context and take back only its conclusion.</li>
+<li>Have the agent <strong>check its own work with something real</strong>: run the tests, open the page, query the record it just created.</li>
+</ul><h4>Interview questions</h4><div class="qa">
+<details><summary>Your agent sometimes loops calling the same tool. What do you do?</summary><div>Look at traces: usually the tool's result or error doesn't tell the model what to do next, or the stopping condition is unclear. Improve the tool's error messages, add "if X, stop and report" to instructions, detect repeated identical calls and intervene, cap steps, and add those traces as eval cases.</div></details>
+<details><summary>How do you decide what an agent may do without asking?</summary><div>Sort actions by how bad a mistake is and how easily it's undone. Reading and drafting: free. Reversible changes inside the user's own space: allowed, logged, with undo. Money, messages to other people, deletion, permissions: ask each time and show exactly what will happen. Too many prompts teach people to click yes, so keep the last group small.</div></details>
+<details><summary>When do several agents beat one?</summary><div>When the work splits into independent parts that each need a lot of reading, such as researching ten companies. Each gets a clean context and they run at the same time. They're worse when the parts depend on each other, as in most coding, because each makes assumptions the others can't see. Expect several times the token cost.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Build an agent with two tools, one of which needs approval. Show what happens when the user declines and when a tool fails twice.</p></aside>

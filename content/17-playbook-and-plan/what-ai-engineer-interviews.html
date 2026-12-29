@@ -1,0 +1,59 @@
+title: What AI engineer interviews ask
+about: 59 reports counted: rounds, topics and rejections
+level: AI
+---
+<p>Advice about AI interviews is mostly opinion. This lesson counts instead: 59 dated, first-hand reports that candidates published between 22 March and 22 December 2026, with duplicates removed. Twelve say they come from India.</p>
+<p><strong>How to read it:</strong> a share of reports, not your odds. People choose whether to post, the sample is small, and one loop can include several rounds.</p>
+<h4>Which rounds appeared</h4>
+<div class="tw"><table><thead><tr><th scope="col">Round</th><th scope="col">Prepare with</th><th scope="col">Reports</th></tr></thead><tbody>
+<tr><td>GenAI deep dive: your project, <abbr title="retrieval-augmented generation">RAG</abbr>, agents</td><td><a href="#p14">Part 14</a></td><td>34 (58%)</td></tr>
+<tr><td>Practical coding</td><td><a href="#coding-tasks-from-ai">Coding tasks</a></td><td>27 (46%)</td></tr>
+<tr><td><abbr title="data structures and algorithms">DSA</abbr></td><td><a href="#p3">Part 3</a>, <a href="#practice-problems-by-pattern">problem list</a></td><td>26 (44%)</td></tr>
+<tr><td>Hiring manager</td><td><a href="#p16">Part 16</a></td><td>22 (37%)</td></tr>
+<tr><td>Classical machine learning</td><td><a href="#p12">Part 12</a></td><td>18 (31%)</td></tr>
+<tr><td>Behavioural</td><td><a href="#story-bank-prepare-10">Your story bank</a></td><td>18 (31%)</td></tr>
+<tr><td>System design</td><td><a href="#p9">Part 9</a></td><td>16 (27%)</td></tr>
+<tr><td>ML or GenAI system design</td><td><a href="#ml-system-design-method">The method</a>, then the examples in <a href="#p9">Part 9</a></td><td>11 (19%)</td></tr>
+<tr><td>Coding with an AI assistant</td><td><a href="#coding-rounds-ai-assistant">Rounds with an assistant</a></td><td>10 (17%)</td></tr>
+<tr><td>Online test</td><td><a href="#p3">Part 3</a></td><td>9 (15%)</td></tr>
+<tr><td>Low-level design</td><td><a href="#low-level-design-interview">Low-level design</a></td><td>3 (5%)</td></tr>
+</tbody></table></div>
+<p>Two things stand out. DSA hasn't gone away, even for jobs with AI in the title. And practical coding, where you build or fix something small that has to run, is now as common as DSA.</p>
+<h4>Which topics came up</h4>
+<div class="tw"><table><thead><tr><th scope="col">Topic</th><th scope="col">Lesson</th><th scope="col">Reports</th></tr></thead><tbody>
+<tr><td>RAG</td><td><a href="#retrieval-augmented-generation-end">RAG end to end</a></td><td>23 (39%)</td></tr>
+<tr><td>Classical ML</td><td><a href="#classical-machine-learning">The main lesson</a>, <a href="#ml-coding-from-scratch">coding it</a>, <a href="#ml-theory-quick-fire">quick-fire</a></td><td>18 (31%)</td></tr>
+<tr><td>Agents and <abbr title="Model Context Protocol">MCP</abbr></td><td><a href="#tool-use-function-calling">Agents</a>, <a href="#model-context-protocol-agent">MCP</a></td><td>17 (29%)</td></tr>
+<tr><td>Evaluation</td><td><a href="#evaluation-most-important-skill">Evaluation</a></td><td>14 (24%)</td></tr>
+<tr><td>Embeddings and vector search</td><td><a href="#vector-search-depth">Vector search</a></td><td>13 (22%)</td></tr>
+<tr><td>Guardrails</td><td><a href="#reliability-guardrails-safety">Guardrails and safety</a></td><td>8 (14%)</td></tr>
+<tr><td>Transformers</td><td><a href="#attention-transformer-block-step">The transformer block</a></td><td>7 (12%)</td></tr>
+<tr><td>MLOps</td><td><a href="#mlops-classical-deep-learning">MLOps</a></td><td>7 (12%)</td></tr>
+<tr><td>Inference</td><td><a href="#serving-models-making-inference">Serving models</a></td><td>6 (10%)</td></tr>
+<tr><td>Prompting</td><td><a href="#prompt-context-engineering">Prompt and context engineering</a></td><td>6 (10%)</td></tr>
+<tr><td>Fine-tuning</td><td><a href="#when-fine-tune-how">When to fine-tune</a></td><td>4 (7%)</td></tr>
+</tbody></table></div>
+<p>MCP was named in seven reports, most of them from September to November, so it's growing. Fine-tuning gets far more attention online than in these interviews.</p>
+<h4>Questions that keep coming back</h4>
+<ul>
+<li>"Retrieval finds the right passage and the answer is still wrong. What now?" See <a href="#retrieval-augmented-generation-end">debugging RAG</a>.</li>
+<li>"How do you know your system got better?" Bring your own eval set and its numbers.</li>
+<li>"Design an agent that works for forty minutes and survives a crash." See <a href="#long-running-agents-checkpoints">long-running agents</a>.</li>
+<li>"How do you stop a tool being used against the user?" See <a href="#securing-agent-tools-mcp">securing agent tools</a>.</li>
+<li>"Search that respects who may see what." See <a href="#search-across-company-documents">company search</a>.</li>
+<li>Rate limiter, logging system, top-K and <a href="#tagging-system">a tagging system</a> in the design and machine-coding rounds.</li>
+<li>"How do you use AI in your own work, and when did it let you down?"</li>
+</ul>
+<h4>Where people are turned down</h4>
+<ol>
+<li><strong>The practical coding screen.</strong> Some people who finished were still rejected: missing tests, code that was hard to read, or no explanation of their choices.</li>
+<li><strong>Follow-ups in the design round.</strong> This is also where a level gets lowered.</li>
+<li><strong>The behavioural or hiring-manager round,</strong> often without a clear reason given.</li>
+</ol>
+<p>The GenAI deep dive is the most common round and rarely the one named as the reason for a no. It's where you stand out. Coding and behavioural rounds are where you get stopped.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>You have six weeks before an AI engineer loop. How do you split your time?</summary><div>Put the most hours where people get rejected, then where you can shine. Roughly: a third on practical coding and DSA, done daily; a third on your own project, so you can defend its retrieval, evals, cost and failures with numbers; a fifth on design, half of it AI systems; the rest on six stories told out loud. Leave fine-tuning theory for last unless the job description leads with it.</div></details>
+<details><summary>Tell me about an AI feature you shipped. What does a strong answer include?</summary><div>The problem and who had it, one sentence on the design, then the part most people leave out: how you measured quality, what the number was before and after, what it cost per request, how slow it was at the 95th percentile, and what still fails. Finish with what you'd change now. If you can't share exact figures, give ratios.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Reading about RAG for weeks and never coding against a clock.</li><li>Treating DSA as finished because the title says AI.</li><li>Having no numbers for your own project.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write one line for each of the top five rounds: your evidence that you'd pass it today. Start with the line that was hardest to write.</p></aside>

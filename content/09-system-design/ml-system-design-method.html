@@ -1,0 +1,35 @@
+title: The ML system design method
+about: Eight steps, and why the model comes sixth
+level: AI
+asked: ML or GenAI system design came up in 11 of 59 AI interview reports
+---
+<p>ML design rounds look like system design with a model in the middle. The candidates who do badly start with the model. The ones who do well get to it after about twenty-five minutes.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Step</th><th scope="col">Minutes</th><th scope="col">Questions to answer</th></tr></thead><tbody>
+<tr><td>1. The decision</td><td data-l="Minutes">5</td><td data-l="Questions to answer">What changes because of the prediction? Who acts on it, how fast, and what does each kind of mistake cost?</td></tr>
+<tr><td>2. As an ML problem</td><td data-l="Minutes">4</td><td data-l="Questions to answer">What exactly is predicted, for what, and when? Is ML needed, or would a rule do?</td></tr>
+<tr><td>3. Measures</td><td data-l="Minutes">4</td><td data-l="Questions to answer">One business number, one offline metric that moves with it, and a few things that must not get worse</td></tr>
+<tr><td>4. Data and labels</td><td data-l="Minutes">8</td><td data-l="Questions to answer">Where do labels come from, how late, how wrong? Who is missing from them?</td></tr>
+<tr><td>5. Features</td><td data-l="Minutes">5</td><td data-l="Questions to answer">Groups of features, and whether each is available at prediction time</td></tr>
+<tr><td>6. Model</td><td data-l="Minutes">7</td><td data-l="Questions to answer">A simple baseline, then the next step and why it's worth it</td></tr>
+<tr><td>7. Serving</td><td data-l="Minutes">6</td><td data-l="Questions to answer">In advance or on request? Time limit, where features come from, what if it fails?</td></tr>
+<tr><td>8. Proof and care</td><td data-l="Minutes">6</td><td data-l="Questions to answer">Online test, monitoring, retraining, and how it could go wrong over a year</td></tr>
+</tbody></table></div>
+<h4>In advance or on request?</h4>
+<ul>
+<li><strong>In advance</strong> (nightly scores in a table): cheap and simple. Right when the inputs change slowly, such as churn risk.</li>
+<li><strong>On request:</strong> needed when the input is new, such as a payment or a search. Then features need a fast store.</li>
+<li><strong>Both:</strong> compute the heavy part, such as a customer's embedding, at night, and combine it with fresh facts on request. This is the most common answer in practice.</li>
+</ul>
+<h4>What makes an answer sound senior</h4>
+<ul>
+<li>Naming the feedback loop: your model's decisions shape the data the next one learns from.</li>
+<li>Having a plan for when the model is unavailable or wrong.</li>
+<li>Saying when you'd stop: "if the baseline gets us 90% of the value, I'd ship that and move on".</li>
+<li>Asking who might be treated unfairly, and how you'd find out.</li>
+</ul>
+<p>Two complete examples follow: <a href="#payment-fraud-detection">payment fraud</a>, where mistakes are unequal, and <a href="#delivery-time-prediction">delivery times</a>, where the number you show changes what people do. For ranking, see <a href="#recommendation-ranking-systems">recommendations</a>.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>"Design a system to predict which customers will leave." What do you ask first?</summary><div>What will you do with the answer? If it's a discount, then the right question isn't "who will leave" but "who will stay because of the discount". Some would stay anyway, and some will leave whatever you do. That changes the data you need: a past experiment in which some people got an offer and some didn't.</div></details>
+<details><summary>How do you choose the offline metric?</summary><div>Pick the one that matches how the output is used. If people review the top 200 cases, use precision in the top 200. If the probability is multiplied by money, use a calibrated measure such as log loss. Then test the link: over past experiments, did improving it improve the business number? If not, it's the wrong metric.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Fill in the eight rows for "which support tickets are urgent?" in twenty minutes. If you mention a model before minute ten, start again.</p></aside>

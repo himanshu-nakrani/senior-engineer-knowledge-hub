@@ -1,0 +1,30 @@
+title: Time, clocks and ordering
+about: Why timestamps lie, and what to use instead
+level: Senior
+---
+<ul>
+<li>Machine clocks drift and jump (<abbr title="Network Time Protocol">NTP</abbr> corrections). Two servers can disagree by milliseconds or more, so "latest timestamp wins" can silently lose writes.</li>
+<li>Use a <strong>monotonic clock</strong> for measuring durations, a wall clock only for display.</li>
+<li><strong>Lamport clock:</strong> a counter each node increments; on receiving a message, set counter = max(local, received) + 1. Gives an order consistent with causality.</li>
+<li><strong>Vector clock:</strong> one counter per node; can tell whether two events are ordered or concurrent (a conflict). Used in Dynamo-style stores.</li>
+<li><strong>Hybrid logical clocks</strong> combine physical time with a logical counter (CockroachDB). <strong>TrueTime</strong> (Spanner) exposes clock uncertainty and waits it out to get global ordering.</li>
+</ul>
+<h4>Making unique IDs without asking anyone</h4>
+<p>A <strong>Snowflake</strong> ID packs 64 bits: a timestamp in milliseconds (41 bits), a machine number (10 bits) and a counter (12 bits). Each of 1,024 machines can make 4,096 IDs per millisecond, and IDs sort roughly by time. The weak point is the clock: if it jumps backwards you could repeat IDs. A generator either waits until time catches up or, like this one, carries on from the last time it used.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import threading, time
+
+class Snowflake:
+    EPOCH = 1_700_000_000_000
+    def __init__(self, machine):
+        self.machine, self.last, self.seq, self.lock = machine, -1, 0, threading.Lock()
+    def next(self):
+        with self.lock:
+            now = time.time_ns() // 1_000_000
+            if now &lt; self.last: now = self.last     # clock went back: hold the line
+            self.seq = (self.seq + 1) &amp; 4095 if now == self.last else 0
+            if now == self.last and self.seq == 0:  # 4,096 used up in this millisecond
+                now += 1
+            self.last = now
+            return (now - self.EPOCH) &lt;&lt; 22 | self.machine &lt;&lt; 12 | self.seq</code></pre></div><h4>Interview question</h4><div class="qa">
+<details><summary>Two servers log events with timestamps 3 ms apart. Which came first?</summary><div>You can't say from the timestamps alone, because well-run servers can disagree by a few milliseconds. If you need order, take it from something shared: a sequence in one database, a partition offset, or a logical clock passed along with the request.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Draw three nodes exchanging four messages and label every event with its Lamport clock, then with its vector clock. Find one pair of concurrent events.</p></aside>

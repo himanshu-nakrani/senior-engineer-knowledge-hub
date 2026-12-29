@@ -1,0 +1,34 @@
+title: Queues, Kafka and events
+about: Delivery guarantees, ordering and the outbox
+level: Senior
+---
+<h4>Queue vs log</h4>
+<p><strong>Message queues</strong> (RabbitMQ, SQS) deliver each message to one consumer and delete it once acknowledged. Good for task distribution. <strong>Logs</strong> (Kafka, Kinesis, Pulsar) keep an ordered, durable record; many consumer groups read independently at their own offset and can replay. Good for event streams, analytics, change data capture.</p>
+<h4>Kafka in five facts</h4>
+<ul><li>A <strong>topic</strong> is split into <strong>partitions</strong>; order is guaranteed only within a partition.</li><li>Messages with the same <strong>key</strong> go to the same partition, so use the order ID as key to keep one order's events in order.</li><li>A <strong>consumer group</strong> shares partitions among its members; one partition is read by one member at a time. Max parallelism = number of partitions.</li><li>Replication factor (often 3) and <code>acks=all</code> make writes durable.</li><li>Consumers commit offsets; commit after processing for at-least-once delivery.</li></ul>
+<h4>Delivery guarantees</h4>
+<p>At-most-once (may lose), at-least-once (may duplicate), effectively-once. In practice you get at-least-once and make consumers <strong>idempotent</strong>: store processed message IDs, or use upserts keyed by a business ID.</p>
+<h4>The outbox pattern</h4>
+<p>Problem: you update the database and publish an event; if the publish fails after commit, systems disagree. Fix: in the same database transaction, write the change and a row to an <code>outbox</code> table. A separate relay (or change data capture like Debezium reading the write-ahead log) publishes outbox rows to Kafka and marks them sent.</p>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>BEGIN;
+  UPDATE orders SET status = 'PAID' WHERE id = 42;
+  INSERT INTO outbox(id, topic, payload)
+  VALUES (gen_random_uuid(), 'order-paid', '{"order_id":42}');
+COMMIT;
+-- relay: SELECT * FROM outbox WHERE sent = false ORDER BY created_at LIMIT 100;
+--        then publish each row and mark it sent</code></pre></div>
+<ul><li><strong>Dead-letter queue:</strong> messages that fail repeatedly go aside for inspection, so one bad message doesn't block a partition.</li><li><strong>Backpressure:</strong> if consumers fall behind, lag grows. Alert on consumer lag; scale consumers up to the partition count.</li></ul>
+<h4>Kafka details that separate levels</h4>
+<ul>
+<li><strong>How many partitions?</strong> Divide target throughput by what one consumer can handle. For 50 MB/s at 5 MB/s per consumer you need 10; choose 20 to leave room. Adding partitions later changes which partition a key maps to, so ordering per key breaks at that moment.</li>
+<li><strong>In-sync replicas:</strong> with a replication factor of 3, <code>acks=all</code> and <code>min.insync.replicas=2</code>, a write survives one broker failure. With <code>acks=1</code>, it can vanish if the leader dies straight after confirming.</li>
+<li><strong>Rebalances:</strong> when a consumer joins, leaves or stops polling for too long, partitions are reassigned. Slow processing causes endless rebalances: fetch fewer records at a time or raise the poll interval.</li>
+<li><strong>Log compaction</strong> keeps only the newest value for each key, so a topic can act as a table that new consumers load from the start.</li>
+<li><strong>No more ZooKeeper.</strong> Since Kafka 4.0 (2025), clusters run only on Kafka's own consensus layer, KRaft.</li>
+<li><strong>Share groups</strong>, production-ready since Kafka 4.2 (February 2026), let many consumers take records from the same partition and acknowledge each one. That gives you queue behaviour and breaks the "one consumer per partition" limit, at the price of ordering.</li>
+</ul><h4>Interview questions</h4><div class="qa">
+<details><summary>How would you guarantee an email is sent exactly once after signup?</summary><div>You can't guarantee exactly-once delivery across systems, but you can get exactly-once effect: write the signup and an outbox event in one transaction; the email worker consumes at-least-once and records a "welcome_sent" flag keyed by user ID before or with the send, skipping if already set. Email providers that accept idempotency keys close the last gap.</div></details>
+<details><summary>One bad message keeps crashing your consumer. What happens, and what should happen?</summary><div>The consumer never commits past it, so the partition stops while lag grows. Retry a few times with backoff for temporary failures, then move the message to a dead-letter topic with the error and original position, commit, and carry on. Alert on the dead-letter count, and have a tool to replay messages after a fix.</div></details>
+<details><summary>How do you change the format of an event that ten teams consume?</summary><div>Use a schema registry with compatibility rules, and add only optional fields with defaults. Consumers must ignore fields they don't know. For a breaking change, publish a new event type alongside the old one, move consumers over one by one, then stop the old one. Never change what an existing field means.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Build the outbox example with any database and queue. Kill the relay halfway, restart it, and show that no event is lost and duplicates do no harm.</p></aside>

@@ -1,0 +1,75 @@
+title: Graphs: BFS, DFS, topological sort, shortest paths
+about: Turning a problem into nodes and edges is the hard part
+level: Core
+---
+<p><strong>Signal:</strong> grids, dependencies, networks, "minimum steps", "can we reach", "order of tasks". Grids are graphs where each cell links to its 4 neighbours.</p>
+<h4>BFS for shortest path in an unweighted graph</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import deque
+def shortest(grid, start, goal):
+    R, C = len(grid), len(grid[0])
+    q, dist = deque([start]), {start: 0}
+    while q:
+        r, c = q.popleft()
+        if (r, c) == goal: return dist[(r, c)]
+        for dr, dc in ((1,0),(-1,0),(0,1),(0,-1)):
+            nr, nc = r + dr, c + dc
+            if 0 &lt;= nr &lt; R and 0 &lt;= nc &lt; C and grid[nr][nc] == 0 and (nr, nc) not in dist:
+                dist[(nr, nc)] = dist[(r, c)] + 1
+                q.append((nr, nc))
+    return -1</code></pre></div>
+<h4>Topological sort (Kahn's algorithm)</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import deque
+def topo(n, edges):                     # edges: (a, b) means a before b
+    adj, indeg = [[] for _ in range(n)], [0]*n
+    for a, b in edges: adj[a].append(b); indeg[b] += 1
+    q = deque(i for i in range(n) if indeg[i] == 0); order = []
+    while q:
+        u = q.popleft(); order.append(u)
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0: q.append(v)
+    return order if len(order) == n else []   # empty means a cycle</code></pre></div>
+<h4>Dijkstra (non-negative weights)</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import heapq
+def dijkstra(adj, src):                 # adj[u] = [(v, w), ...]
+    dist = {src: 0}; pq = [(0, src)]
+    while pq:
+        d, u = heapq.heappop(pq)
+        if d &gt; dist.get(u, float('inf')): continue
+        for v, w in adj[u]:
+            nd = d + w
+            if nd &lt; dist.get(v, float('inf')):
+                dist[v] = nd; heapq.heappush(pq, (nd, v))
+    return dist</code></pre></div>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Need</th><th scope="col">Algorithm</th><th scope="col">Cost</th></tr></thead><tbody>
+<tr><td>Shortest path, unweighted</td><td data-l="Algorithm"><abbr title="breadth-first search">BFS</abbr></td><td data-l="Cost">O(V+E)</td></tr>
+<tr><td>Weights 0 or 1</td><td data-l="Algorithm">0-1 BFS with deque</td><td data-l="Cost">O(V+E)</td></tr>
+<tr><td>Non-negative weights</td><td data-l="Algorithm">Dijkstra</td><td data-l="Cost">O(E log V)</td></tr>
+<tr><td>Negative weights, detect negative cycle</td><td data-l="Algorithm">Bellman-Ford</td><td data-l="Cost">O(VE)</td></tr>
+<tr><td>All pairs, small V</td><td data-l="Algorithm">Floyd-Warshall</td><td data-l="Cost">O(V³)</td></tr>
+<tr><td>Minimum spanning tree</td><td data-l="Algorithm">Kruskal (sort + union-find) or Prim</td><td data-l="Cost">O(E log E)</td></tr>
+<tr><td>Strongly connected components</td><td data-l="Algorithm">Tarjan or Kosaraju</td><td data-l="Cost">O(V+E)</td></tr>
+</tbody></table></div>
+<h4>Cycle detection needs three colours</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def has_cycle(n, adj):                   # directed graph
+    WHITE, GREY, BLACK = 0, 1, 2         # unseen, on the current path, finished
+    colour = [WHITE] * n
+    def dfs(u):
+        colour[u] = GREY
+        for v in adj[u]:
+            if colour[v] == GREY or (colour[v] == WHITE and dfs(v)):
+                return True              # met a node still on our own path
+        colour[u] = BLACK
+        return False
+    return any(colour[u] == WHITE and dfs(u) for u in range(n))</code></pre></div>
+<p>In a directed graph, meeting a visited node isn't enough: two branches can legitimately reach the same place. Only a node still on the current path means a cycle. In an undirected graph it's simpler: any visited neighbour other than your parent is a cycle, or use union-find.</p>
+<h4>Modelling is the hard part</h4>
+<ul>
+<li><strong>The state can be more than a position.</strong> "Shortest path with at most K walls removed" is plain BFS over (row, column, walls left).</li>
+<li><strong>Start from many places at once.</strong> Rotting oranges and "distance to the nearest exit" are BFS with every source in the first queue.</li>
+<li><strong>Go backwards.</strong> For "which cells can reach the ocean", start at the ocean and climb.</li>
+</ul><p><strong>Practise:</strong> number of islands, rotting oranges, course schedule, network delay time, word ladder. The <a href="#practice-problems-by-pattern">problem list</a> has 20 for graphs, with hints.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Why does Dijkstra fail with negative edges?</summary><div>It treats the closest unfinished node as final. A negative edge found later could make a cheaper route to a node that's already closed. Bellman-Ford relaxes every edge V − 1 times instead, and one more improving round reveals a negative cycle.</div></details>
+<details><summary>How would you find the shortest route on a real road map?</summary><div>Plain Dijkstra explores in every direction. A* adds an estimate of the remaining distance, such as straight-line distance at top speed, and stays correct as long as that never overestimates. Real routing engines go further and precompute shortcuts (contraction hierarchies), so a cross-country query touches a few hundred nodes.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>For course schedule II, rotting oranges and network delay time, name the algorithm and its cost before writing any code, then solve all three.</p></aside>

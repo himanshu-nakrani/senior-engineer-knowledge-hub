@@ -1,0 +1,55 @@
+title: Git and code review
+about: Recover from mistakes, review well, and practise a review round
+level: Core
+---
+<div class="code"><div><span>Shell</span></div><pre data-lang="bash" tabindex="0"><code>git switch -c feature/rate-limit       # new branch
+git add -p                              # stage hunks, review as you go
+git commit -m "Add token bucket rate limiter"
+git fetch &amp;&amp; git rebase origin/main     # replay your work on latest main
+git rebase -i HEAD~4                    # squash or reword before review
+git bisect start; git bisect bad; git bisect good v1.4   # find the bad commit
+git reflog                              # recover "lost" commits</code></pre></div>
+<ul><li><strong>Merge vs rebase:</strong> merge keeps true history with a merge commit; rebase makes it linear. Never rebase a branch others have pulled.</li><li><strong>Good pull requests:</strong> small (under ~400 lines), one purpose, a description with what, why, how tested, and screenshots or numbers.</li><li><strong>Reviewing:</strong> check correctness and edge cases first, then design and naming, then style (let tools handle formatting). Ask questions rather than issue orders. Approve when it's better than before, not when it's perfect.</li></ul>
+<h4>What Git actually stores</h4>
+<p>Git is a store of objects named by their hash. A <strong>blob</strong> is file contents, a <strong>tree</strong> is a directory listing, and a <strong>commit</strong> points to one tree and its parent commits. A branch is a small file holding one commit hash. That explains a lot:</p>
+<ul>
+<li>Creating a branch is instant, because it writes one line.</li>
+<li>Rebasing makes <em>new</em> commits, since the parent is part of the hash. That's why it breaks anyone who has the old ones.</li>
+<li>"Lost" commits still exist until garbage collection. <code>git reflog</code> shows where each branch has pointed. By default, a commit that no branch leads to is kept for at least 30 days.</li>
+</ul>
+<h4>Comments that help</h4>
+<div class="tw"><table><thead><tr><th scope="col">Instead of</th><th scope="col">Try</th></tr></thead><tbody>
+<tr><td>"This is wrong."</td><td>"If two requests arrive together, both pass this check. Could the insert enforce it with a unique key?"</td></tr>
+<tr><td>"Why did you do it this way?"</td><td>"I expected this in the service layer. Is there a reason it needs to be here?"</td></tr>
+<tr><td>Twelve style notes</td><td>One link to a formatter, then the two points that matter</td></tr>
+</tbody></table></div>
+<h4>If the round is a code review</h4>
+<p>Seven of the 66 companies in the <a href="#company-interview-index">company guide</a> have one, among them Airbnb, GitLab and JPMorgan Chase. You get a change to read, and you say what you'd ask for.</p>
+<ol>
+<li><strong>Read all of it first.</strong> Say in one sentence what you think it does.</li>
+<li><strong>Look for what hurts people most:</strong> security, money and lost data. Then wrong results, then what happens when a call fails, then missing tests. Style comes last.</li>
+<li><strong>Sort your points</strong> into must fix, should fix and nice to have. Say which ones you'd block on.</li>
+<li><strong>Explain each one:</strong> what goes wrong, when, and a way out.</li>
+</ol>
+<p>Try it on this function. It refunds an order in a shop, and it's broken on purpose. Take ten minutes, write your points down, then open the first question below.</p>
+<div class="code"><div><span>Python, broken on purpose</span></div><pre data-lang="python" tabindex="0"><code>def refund(order_id, amount, user):
+    log.info("refund %s %s", order_id, user.__dict__)
+    order = db.execute(f"SELECT * FROM orders WHERE id = '{order_id}'").fetchone()
+    if amount &lt;= order["total"]:
+        gateway.refund(order["payment_id"], amount)
+        db.execute(f"UPDATE orders SET refunded = {amount} WHERE id = '{order_id}'")
+        db.commit()
+    return True</code></pre></div><h4>Interview questions</h4><div class="qa">
+<details><summary>Review the refund function from this lesson. What do you say, and in what order?</summary><div><p>Lead with what loses money or leaks data. Block on the first five.</p>
+<div class="tw"><table><thead><tr><th scope="col">What's wrong</th><th scope="col">What can happen</th></tr></thead><tbody>
+<tr><td>The SQL is built from text</td><td>An <code>order_id</code> with SQL inside it picks somebody else's order</td></tr>
+<tr><td>Nobody checks that this user may refund this order</td><td>Anyone who's signed in can refund any order</td></tr>
+<tr><td>Earlier refunds and negative amounts aren't checked</td><td>The same order is refunded in full, twice</td></tr>
+<tr><td>The money moves before anything is saved</td><td>The update fails, the client tries again, and the shop pays twice</td></tr>
+<tr><td>The whole user goes into the log</td><td>Emails and password hashes sit in the log store</td></tr>
+<tr><td>It returns <code>True</code> whatever happened</td><td>The screen says "refunded" when nothing was. An unknown order crashes it</td></tr>
+</tbody></table></div>
+<p><strong>The fix, in order:</strong> lock the order row. Check the owner and how much is left to refund. Save a pending refund and commit. Then call the gateway with that refund's ID as the idempotency key, and mark it done. A job retries the ones left pending, with the same key.</p>
+<p>Ask for two tests: a second refund, and two at the same moment.</p></div></details>
+<details><summary>You committed an API key and pushed it. What now?</summary><div>Revoke the key first; assume it's already been copied, because bots scan public pushes within seconds. Then issue a new one through the secret manager, check the audit log for use, and only after that clean the history. Rewriting history without revoking fixes nothing.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Use <code>git bisect</code> to find a known bad commit in a real repository, then recover a branch you deleted on purpose with <code>git reflog</code>.</p></aside>

@@ -1,0 +1,22 @@
+title: AI product sense and cost
+about: Is it worth building, and what will it cost?
+level: AI
+---
+<ul>
+<li><strong>Pick the right problems:</strong> where a mostly-right answer still saves time (drafts, summaries, search), or where errors are cheap to catch. Avoid fully automated, high-stakes decisions.</li>
+<li><strong>Design for being wrong:</strong> show sources, let users edit, make undo easy, ask for confirmation before actions.</li>
+<li><strong>Measure the business outcome:</strong> tickets resolved without escalation, time saved, conversion, retention. Model scores are a means.</li>
+<li><strong>Unit economics:</strong> estimate cost per task, then compare with value per task.</li>
+</ul>
+<h4>Worked estimate: a support bot</h4>
+<p>1M conversations a month, about 5 turns each, 4,000 input and 300 output tokens per turn. Prices are hypothetical; check your provider's pricing page, because they change often.</p>
+<div class="tw"><table class="num"><thead><tr><th scope="col">Tokens</th><th scope="col">Per month</th><th scope="col">Price per 1M</th><th scope="col">Cost</th></tr></thead><tbody>
+<tr><td>Input</td><td>20 billion</td><td>$1</td><td>$20,000</td></tr>
+<tr><td>Output</td><td>1.5 billion</td><td>$5</td><td>$7,500</td></tr>
+<tr><td>Total</td><td>21.5 billion</td><td></td><td>$27,500</td></tr>
+</tbody></table></div>
+<p><strong>Ways to bring it down:</strong> input is most of the bill, so start by caching the system prompt and documents. Send easy turns, perhaps 60%, to a small model. Trim the retrieved context, and cap the number of turns. Then compare the total with what human agents cost for the same conversations.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>A stakeholder wants to "add AI" to your product. How do you start?</summary><div>Ask which task takes users too long, goes wrong, or never gets done. Watch five people do it. Then ask whether a rule, a better form or a search box would fix it. If a model is the right tool, build the smallest version for one group, decide beforehand what number would make you continue or stop, and compare the cost per task with what the task is worth.</div></details>
+<details><summary>How do you price a feature whose cost varies a thousandfold between users?</summary><div>Look at the distribution, not the average: a few heavy users often cause most of the cost. Put a fair-use limit in the plan, charge for usage above it, and send heavy work to cheaper models or overnight batches. Track margin per customer, and make sure one runaway agent can't exceed a hard cap.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>For one AI feature idea, write a one-page case: the user, the success metric, what a wrong answer costs, the cost per use, and the eval you'd build first.</p></aside>

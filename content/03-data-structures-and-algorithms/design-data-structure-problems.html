@@ -1,0 +1,81 @@
+title: Design-a-data-structure problems
+about: LFU cache, random set, and how to combine two structures
+level: Core to senior
+---
+<p>"Support these operations, each in O(1)." The trick is always the same: combine two simple structures so that each covers the other's weakness, and keep them in agreement.</p>
+<div class="tw"><table><thead><tr><th scope="col">You need</th><th scope="col">Combine</th></tr></thead><tbody>
+<tr><td>Lookup, and oldest or newest first</td><td>Hash map and linked list: the <a href="#core-data-structures-their">LRU cache</a></td></tr>
+<tr><td>Lookup, and least used first</td><td>Hash map and a list for each count: <abbr title="least frequently used">LFU</abbr>, below</td></tr>
+<tr><td>Lookup, and a random item</td><td>Hash map and array, below</td></tr>
+<tr><td>The value at an earlier time</td><td>Hash map to sorted times, with binary search: <a href="#coding-tasks-from-ai">the versioned store</a></td></tr>
+<tr><td>Minimum of a stack at any moment</td><td>A second stack holding the minimum so far</td></tr>
+<tr><td>Running median</td><td>Two heaps that meet in the middle: <a href="#heaps-top-k-intervals">heaps</a></td></tr>
+<tr><td>A queue from stacks</td><td>One to push, one to pop; refill only when the second is empty</td></tr>
+</tbody></table></div>
+<h4>LFU: the hard one</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import OrderedDict, defaultdict
+
+class LFUCache:                             # evicts the least used, then the oldest
+    def __init__(self, cap):
+        self.cap, self.min = cap, 0
+        self.uses = {}                      # key -&gt; number of uses
+        self.at = defaultdict(OrderedDict)  # uses -&gt; {key: value}, oldest first
+
+    def get(self, key):
+        if key not in self.uses:
+            return -1
+        return self._touch(key)
+
+    def _touch(self, key):
+        n = self.uses[key]
+        value = self.at[n].pop(key)
+        if not self.at[n] and n == self.min:
+            self.min += 1                   # it moved up by exactly one
+        self.uses[key] = n + 1
+        self.at[n + 1][key] = value
+        return value
+
+    def put(self, key, value):
+        if not self.cap:
+            return
+        if key in self.uses:
+            self._touch(key)
+            self.at[self.uses[key]][key] = value
+            return
+        if len(self.uses) == self.cap:
+            old, _ = self.at[self.min].popitem(last=False)
+            del self.uses[old]
+        self.uses[key] = self.min = 1
+        self.at[1][key] = value</code></pre></div>
+<p>The insight is that you never have to search for the new minimum. Either the item you touched was the last at the minimum, and moves up by exactly one, or something new arrived, and the minimum is 1.</p>
+<h4>Random choice with fast removal</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import random
+
+class RandomSet:                 # insert, remove and pick at random, all O(1)
+    def __init__(self):
+        self.items, self.where = [], {}
+
+    def insert(self, x):
+        if x in self.where:
+            return False
+        self.where[x] = len(self.items)
+        self.items.append(x)
+        return True
+
+    def remove(self, x):
+        if x not in self.where:
+            return False
+        i, last = self.where.pop(x), self.items.pop()
+        if i &lt; len(self.items):  # move the last item into the gap
+            self.items[i] = last
+            self.where[last] = i
+        return True
+
+    def pick(self):
+        return random.choice(self.items)</code></pre></div>
+<p>Removing from the middle of an array is slow because everything shifts. If order doesn't matter, move the last item into the gap. The same trick is useful in games, simulations and memory pools.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>How would you make the LRU cache safe for many threads?</summary><div>One lock is the honest first answer, and it's often enough because each operation is short. If it's a bottleneck, split the cache into 16 or 64 parts by hash of the key, each with its own lock and its own order. You lose exact global order, which rarely matters. Note that even a read changes the order, so a read-write lock doesn't help.</div></details>
+<details><summary>Add an expiry time to each entry. What changes?</summary><div>Store the time with the value and check it on read, so nothing expired is ever returned. That leaves dead entries using space. Clean them up with a heap ordered by expiry, or sample a few at random regularly, as Redis does. Say which one you're choosing and why.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Design a structure with add, remove, and "give me the item with the highest count", all in O(1). Hint: it's close to LFU.</p></aside>

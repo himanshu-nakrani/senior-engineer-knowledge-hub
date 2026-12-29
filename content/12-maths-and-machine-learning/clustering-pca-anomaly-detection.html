@@ -1,0 +1,26 @@
+title: Clustering, PCA and anomalies
+about: Working without labels
+level: AI
+---
+<p>With no labels, there's no single right answer, so say first what the result is for. "Segments" for a marketing email and "segments" for pricing are different problems.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Method</th><th scope="col">Idea</th><th scope="col">Use it when</th><th scope="col">Fails when</th></tr></thead><tbody>
+<tr><td>k-means</td><td data-l="Idea">Nearest of k centres</td><td data-l="Use it when">Round clusters of similar size, large data</td><td data-l="Fails when">Long or uneven shapes, outliers</td></tr>
+<tr><td>Gaussian mixture</td><td data-l="Idea">A mix of bell curves, with a probability for each point</td><td data-l="Use it when">Overlapping, stretched clusters</td><td data-l="Fails when">Many dimensions, little data</td></tr>
+<tr><td>DBSCAN, HDBSCAN</td><td data-l="Idea">Dense areas joined together; the rest is noise</td><td data-l="Use it when">Odd shapes, unknown number of clusters, outliers matter</td><td data-l="Fails when">Many dimensions. DBSCAN also needs similar density everywhere</td></tr>
+<tr><td>Hierarchical</td><td data-l="Idea">Merge the two closest groups, repeat</td><td data-l="Use it when">Small data where the tree itself is useful</td><td data-l="Fails when">More than about ten thousand points</td></tr>
+</tbody></table></div>
+<h4>PCA in one paragraph</h4>
+<p>Find the direction in which the data varies most, then the next one at right angles to it, and so on. Keep the first few. Centre the data first, and scale it if the units differ. In practice you compute it with an SVD (see <a href="#linear-algebra-ml">linear algebra</a>). Use it to compress, to remove noise, or before a distance-based method. It only sees straight-line structure, and the directions with most variance aren't always the ones that predict your label.</p>
+<p><strong>t-SNE and UMAP</strong> make pictures. The distance between two islands in the picture, and their size, mean very little. Never cluster on the picture and present it as a finding.</p>
+<h4>Finding anomalies</h4>
+<ol>
+<li><strong>Start with rules and robust statistics.</strong> How far is it from the median, measured in median absolute deviations, for this customer at this hour? This finds more than people expect and is easy to explain.</li>
+<li><strong>Isolation forest:</strong> split at random. Odd points end up alone after few splits. Fast and good with many columns.</li>
+<li><strong>Reconstruction:</strong> train a compressor (<abbr title="principal component analysis">PCA</abbr> or an autoencoder) on normal data. What it can't rebuild is unusual.</li>
+<li><strong>Collect labels as you go.</strong> Each alert a person marks as real or not is a label. After a few hundred you can train an ordinary classifier, which nearly always wins.</li>
+</ol>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>You clustered customers into 8 groups. How do you know they mean anything?</summary><div>Run it again on a different sample and with a different start: do the same groups come back? Describe each group in one plain sentence; if you can't, it isn't useful. Check that they differ on something you didn't use to build them, such as churn or spending. And check that somebody would act differently for at least two of them.</div></details>
+<details><summary>Why does distance stop working with hundreds of features?</summary><div>As dimensions are added, the nearest and farthest points become almost equally far away, because many small random differences add up. So "nearest" carries little information. Reduce dimensions first, remove useless columns, or use embeddings trained so that distance means something.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Cluster a dataset twice, with and without scaling the columns. Explain why the results differ.</p></aside>

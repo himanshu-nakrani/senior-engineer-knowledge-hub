@@ -1,0 +1,51 @@
+title: Clean code and refactoring
+about: Names, functions and small safe steps
+level: Core
+---
+<ul>
+<li><strong>Names say intent:</strong> <code>elapsed_ms</code> not <code>t</code>; <code>is_eligible()</code> not <code>check()</code>.</li>
+<li><strong>Functions do one thing</strong> at one level of detail. If you need "and" to describe it, split it.</li>
+<li><strong>Avoid hidden side effects.</strong> A function called <code>get_user</code> should not also send an email.</li>
+<li><strong>Return early</strong> to avoid deep nesting.</li>
+<li><strong>Make illegal states unrepresentable:</strong> use enums and types rather than magic strings and flags.</li>
+<li><strong>Comments explain why</strong>, not what. The code says what.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Before
+def process(o):
+    if o is not None:
+        if o.status == "paid":
+            if o.items:
+                ship(o)
+
+# After
+def ship_if_ready(order):
+    if order is None or order.status != OrderStatus.PAID or not order.items:
+        return
+    ship(order)</code></pre></div>
+<h4>Error handling</h4>
+<ul><li>Fail fast on programmer errors; handle expected failures (network, user input) explicitly.</li><li>Never <code>except: pass</code>. Catch specific exceptions, add context, re-raise or return a typed error.</li><li>Distinguish retryable errors (timeouts, 503, 429) from permanent ones (400, validation).</li></ul>
+<h4>Safe refactoring</h4>
+<p>Get tests around the behaviour first. Then move in small steps: rename, extract function, extract class, inline, move. Commit after each green step. Common code smells: long functions, large classes, duplicated logic, long parameter lists, feature envy (a method that mostly uses another class's data), primitive obsession.</p>
+<h4>Make the wrong thing impossible to write</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from dataclasses import dataclass
+
+# Before: any mix of flags is allowed, including nonsense ones
+# order = {"paid": False, "shipped": True, "refund_id": None}
+
+@dataclass(frozen=True)
+class Unpaid: total: int
+
+@dataclass(frozen=True)
+class Paid: total: int; payment_id: str
+
+@dataclass(frozen=True)
+class Shipped: total: int; payment_id: str; tracking: str
+
+Order = Unpaid | Paid | Shipped
+
+def ship(order: Paid, tracking: str) -&gt; Shipped:     # an unpaid order can't get in here
+    return Shipped(order.total, order.payment_id, tracking)</code></pre></div>
+<p>The type checker now rejects <code>ship(Unpaid(...))</code>. Every rule you move into a type is a test you never write and a bug nobody can add.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>When should you leave duplicated code alone?</summary><div>When the copies change for different reasons. Two validation rules that look the same today, one for invoices and one for payroll, will drift apart, and a shared helper would grow a flag for each difference. Wait for the third case, then extract what's truly common.</div></details>
+<details><summary>How do you refactor code that has no tests?</summary><div>Pin its behaviour first. Run it on real or recorded inputs, save the outputs, and assert against them (characterisation tests), bugs included. Then find a seam, such as a function parameter, where you can swap a dependency. Refactor in small commits with those tests running.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Pick a function of 50 lines or more that you wrote last month. Put a test around it, then refactor in small commits without changing what it does.</p></aside>

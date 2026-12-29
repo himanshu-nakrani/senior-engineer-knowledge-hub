@@ -1,0 +1,36 @@
+title: Coding rounds with an AI assistant
+about: Who allows it, and how to use it well
+level: Core to senior
+asked: Coding with an AI assistant came up in 10 of 59 AI interview reports
+---
+<p>Some rounds now expect you to use an AI assistant, others would disqualify you for it, and one company can do both in the same loop. The rule belongs to the round, not the company.</p>
+<h4>What companies say</h4>
+<div class="tw"><table><thead><tr><th scope="col">Rule</th><th scope="col">Examples</th></tr></thead><tbody>
+<tr><td><strong>Expected</strong></td><td><a href="https://careersatdoordash.com/blog/doordash-is-rebuilding-its-engineering-interviews-around-ai/">DoorDash</a> replaced its coding rounds with a 60-minute working session using AI tools (March 2026). <a href="https://www.canva.dev/blog/engineering/yes-you-can-use-ai-in-our-interviews/">Canva</a> expects them from backend, frontend and ML candidates (June 2025)</td></tr>
+<tr><td><strong>One named round only</strong></td><td>Reported at Meta, LinkedIn, Atlassian, Glean, Indeed and Apollo.io. The other rounds are without AI</td></tr>
+<tr><td><strong>Not unless you're told</strong></td><td><a href="https://www.anthropic.com/candidate-ai-guidance">Anthropic</a> says so for take-homes and live interviews. Reported at Google, Amazon's live loop, ServiceNow and Elastic</td></tr>
+</tbody></table></div>
+<p>Ask your recruiter, in writing: "Which rounds allow an AI assistant, which tool, and may I use my own setup?" Assuming either way is a mistake you can avoid with one email.</p>
+<h4>What they're marking</h4>
+<p>Not how much you generate. DoorDash and Canva describe much the same list: finding your way in unfamiliar code, breaking a vague task into parts, checking what the AI wrote, debugging, controlling scope, and explaining trade-offs.</p>
+<h4>A 60-minute session, minute by minute</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Minutes</th><th scope="col">Do</th><th scope="col">Say</th></tr></thead><tbody>
+<tr><td>0–10</td><td data-l="Do">Run it. Run the tests. Read the entry point and the part you'll change</td><td data-l="Say">"Requests come in here and are saved there. Two tests fail already."</td></tr>
+<tr><td>10–15</td><td data-l="Do">Write a plan of three to five steps</td><td data-l="Say">"I'll fix the date bug first because the others depend on it."</td></tr>
+<tr><td>15–45</td><td data-l="Do">One step at a time: ask for a small change, read it all, run the tests, commit</td><td data-l="Say">"It added a retry here. I don't want that, because this call isn't idempotent."</td></tr>
+<tr><td>45–55</td><td data-l="Do">Try to break it: empty, huge, repeated, simultaneous</td><td data-l="Say">"The suite passes, but nothing covers two requests at once, so I'll add one."</td></tr>
+<tr><td>55–60</td><td data-l="Do">Sum up</td><td data-l="Say">"Done: these three. Not done: paging. In production I'd add…"</td></tr>
+</tbody></table></div>
+<h4>Getting more from the assistant</h4>
+<ul>
+<li>Give it the constraint as well as the task: "Keep the public function signature. Standard library only. Write the failing test first."</li>
+<li>Have it explain unfamiliar code, then check the explanation against the code itself.</li>
+<li>When pieces don't touch each other, hand one off while you review another. One candidate's main regret after a round like this was doing everything in sequence.</li>
+<li>If it goes wrong twice on the same thing, stop prompting and write that part yourself.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>The assistant produced 200 lines and every test passes. What do you do?</summary><div>Read it before accepting it. Check that it does what was asked and no more, look for changes outside the part you meant to touch, and ask what the tests don't cover. Remove what you can't justify. If 200 lines is too much to review well in the time, throw it away and ask for the first piece only. In the interview, say this out loud: the reviewing is what's being marked.</div></details>
+<details><summary>How do you use AI at work, and when did it let you down?</summary><div>Have one true story ready. Say what you hand over (tests, boilerplate, exploring a new codebase), what you don't (security decisions, anything you can't check), and one real failure: what it got wrong, how you noticed, and what you changed so it would be caught next time. "It's never been wrong" tells them you don't check.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Prompting before reading the code.</li><li>Accepting a change you can't explain.</li><li>Going silent while it generates.</li><li>Practising only one of the two modes.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Take an open-source project you've never seen and fix one real issue in 60 minutes with an assistant, recording yourself. The next day, solve two medium problems with everything switched off.</p></aside>

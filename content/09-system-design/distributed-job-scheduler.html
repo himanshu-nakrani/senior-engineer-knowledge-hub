@@ -1,0 +1,32 @@
+title: Distributed job scheduler
+about: Millions of timers, each fired once
+level: Senior
+---
+<p><strong>Requirements:</strong> run jobs once at a given time, or on a repeating schedule. There are 10 million of them. Up to 5,000 start each second, with a big spike at midnight. Each starts within a few seconds of its time. Crashes happen, and no job may be skipped without anyone noticing.</p>
+<h4>Separate three concerns</h4>
+<ul>
+<li><strong>Definitions:</strong> what to run, when, and for whom. A normal table with a <code>next_run_at</code> index.</li>
+<li><strong>Triggering:</strong> noticing that something is due.</li>
+<li><strong>Execution:</strong> running it, with retries and limits. A queue and a pool of workers.</li>
+</ul>
+<p>Most weak answers mix the last two. If the trigger loop also runs jobs, one slow job delays everyone.</p>
+<h4>Triggering without missing or doubling</h4>
+<ol>
+<li>Split jobs into, say, 256 buckets by hashing the job ID. Each scheduler instance holds a lease on some buckets, so there's no single leader to bottleneck.</li>
+<li>Every second, for its buckets, it finds jobs with <code>next_run_at &lt;= now()</code>.</li>
+<li>In one transaction it inserts a run with a unique key of (job ID, scheduled time) and moves <code>next_run_at</code> to the next occurrence. If two instances race, the unique key lets one win.</li>
+<li>A relay sends new runs to the queue (the outbox pattern).</li>
+</ol>
+<p>If a scheduler dies, its leases expire and others take over within seconds. Overdue jobs are still in the table, so they run late but aren't lost.</p>
+<h4>Execution</h4>
+<p>Workers take a run, hold a lease, send heartbeats and record the result. Delivery is <strong>at least once</strong>, so give each run an ID the job can use to avoid repeating its effect. Add per-tenant concurrency limits, a maximum run time, retries with backoff, and a dead-letter state people can see.</p>
+<h4>Details interviewers push on</h4>
+<ul>
+<li><strong>The midnight spike:</strong> let users say "around midnight" and spread those over minutes. For fixed times, load due jobs into memory a little early and add workers ahead of the spike.</li>
+<li><strong>Time zones:</strong> store the schedule with its zone name. On the day clocks go forward, 02:30 doesn't exist; on the day they go back, it happens twice. Pick a rule and document it.</li>
+<li><strong>After an outage:</strong> should an hourly job that missed five runs run five times or once? Make it a setting on the job.</li>
+</ul>
+<h4>Interview question</h4><div class="qa">
+<details><summary>Why not put a delay on each message in a queue instead of using a table?</summary><div>Delays are often capped (SQS allows 15 minutes) and messages can't easily be edited or cancelled. A table gives you search, updates, history and any time horizon. A good mix: the table for the long term, moving jobs due in the next few minutes into a delayed queue or an in-memory timer.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Kill a scheduler instance halfway through a batch of due jobs, on paper. Show, for each step, why no job is lost and which ones may start twice.</p></aside>

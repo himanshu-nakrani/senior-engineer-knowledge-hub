@@ -1,0 +1,44 @@
+title: Two pointers and sliding window
+about: Pairs in sorted data, and the best subarray or substring
+level: Core
+---
+<p><strong>Signal:</strong> a sorted array, a pair or triple with a target sum, or "longest / shortest contiguous subarray or substring with property X".</p>
+<h4>Two pointers on a sorted array</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def two_sum_sorted(a, target):
+    l, r = 0, len(a) - 1
+    while l &lt; r:
+        s = a[l] + a[r]
+        if s == target: return (l, r)
+        if s &lt; target: l += 1
+        else: r -= 1</code></pre></div>
+<h4>Variable sliding window template</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># Longest substring without repeating characters
+def longest_unique(s):
+    seen, l, best = {}, 0, 0
+    for r, ch in enumerate(s):
+        if ch in seen and seen[ch] &gt;= l:
+            l = seen[ch] + 1          # shrink past the repeat
+        seen[ch] = r
+        best = max(best, r - l + 1)
+    return best</code></pre></div>
+<p>General form: expand <code>r</code> every step; while the window breaks the rule, move <code>l</code> forward and undo its effect; record the answer. Each index enters and leaves once, so it's O(n).</p>
+<h4>Shrinking windows: the harder template</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import Counter
+
+def min_window(s, t):                    # shortest piece of s containing every char of t
+    need, missing = Counter(t), len(t)
+    best, l = (float("inf"), 0, 0), 0
+    for r, ch in enumerate(s):
+        if need[ch] &gt; 0: missing -= 1    # ch was still needed
+        need[ch] -= 1
+        while missing == 0:              # valid: try to shrink from the left
+            best = min(best, (r - l + 1, l, r + 1))
+            need[s[l]] += 1
+            if need[s[l]] &gt; 0: missing += 1
+            l += 1
+    return "" if best[0] == float("inf") else s[best[1]:best[2]]</code></pre></div>
+<p>For "longest" problems you record the answer after the window becomes valid again. For "shortest" problems you record it inside the shrinking loop, while the window is still valid. Mixing these up is the usual bug.</p><p><strong>Practise:</strong> 3Sum, container with most water, minimum window substring, longest repeating character replacement, permutation in string, max consecutive ones III, subarrays with K distinct (use atMost(K) − atMost(K−1)).</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>Why is the nested while loop still O(n)?</summary><div>Count pointer moves, not loop nesting. The left pointer only ever moves right, so across the whole run it moves at most n times, and so does the right one. Total work is at most 2n.</div></details>
+</div><aside class="note pit"><p class="lab">Common mistake</p><p>Using a sliding window when the numbers can be negative. It relies on the sum growing as the window grows. With negatives, use prefix sums and a hash map.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Solve minimum window substring from a blank file in 30 minutes, then explain why each index enters and leaves the window only once.</p></aside>

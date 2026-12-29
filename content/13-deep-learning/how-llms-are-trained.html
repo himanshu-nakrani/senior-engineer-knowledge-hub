@@ -1,0 +1,20 @@
+title: How LLMs are trained
+about: Pre-training, instruction tuning, preferences and RL
+level: AI
+---
+<ol>
+<li><strong>Pre-training:</strong> next-token prediction on trillions of tokens of web text, books, code. The model learns language, facts and reasoning patterns. Costs millions of GPU-hours. <strong>Scaling laws:</strong> loss falls predictably with more parameters, data and compute; the "Chinchilla" result says many models were under-trained on data for their size.</li>
+<li><strong>Supervised fine-tuning (SFT):</strong> train on curated (instruction, good response) pairs so the base model follows instructions and holds a conversation.</li>
+<li><strong>Preference tuning:</strong>
+<ul><li><strong><abbr title="reinforcement learning from human feedback">RLHF</abbr>:</strong> humans rank responses; a reward model learns those preferences; the model is optimised (often with <abbr title="proximal policy optimisation">PPO</abbr>) to score well while a <abbr title="Kullback–Leibler">KL</abbr> penalty keeps it close to the SFT model.</li><li><strong><abbr title="direct preference optimisation">DPO</abbr>:</strong> skips the reward model and the RL loop, directly training on preferred-vs-rejected pairs. Simpler and widely used.</li><li><strong>AI feedback / constitutional methods:</strong> a model judges responses against written principles, reducing human labelling.</li></ul></li>
+<li><strong>Reasoning training:</strong> reinforcement learning on tasks with checkable answers (maths, code, tests) teaches models to produce long chains of thought. These "reasoning" or "thinking" models trade more output tokens (test-time compute) for accuracy.</li>
+<li><strong>Distillation:</strong> a smaller model learns from a larger one's outputs, giving cheaper models with much of the quality.</li>
+</ol>
+<p><strong>Why hallucinations happen:</strong> the model is trained to produce plausible continuations, not to check facts. When it lacks knowledge it still produces fluent text. Grounding with retrieval, allowing "I don't know", and asking for citations reduce it.</p>
+<h4>Data work is most of the work</h4>
+<p>Raw web text is filtered by language and quality. Near-duplicates are removed, because repeats waste compute and encourage memorising. So are test questions that would spoil benchmarks. The rest is mixed with code, books and maths in chosen proportions. Small changes to this mix often matter more than changes to the architecture.</p>
+<h4>Reinforcement learning with checkable answers</h4>
+<ol><li>Give the model a problem with an answer you can verify: a maths result, code with tests.</li><li>Sample several attempts.</li><li>Score each one automatically.</li><li>Raise the probability of attempts that did better than the group's average, and lower the rest.</li></ol>
+<p>That's the idea behind <abbr title="group relative policy optimisation">GRPO</abbr>, which needs no separate value network. It's how many reasoning models are trained. The danger is <strong>reward hacking</strong>: the model finds whatever your checker accepts, such as special-casing the tests. The quality of the checker sets the limit on the result.</p><h4>Interview question</h4><div class="qa">
+<details><summary>PPO, DPO, GRPO: when would you use each?</summary><div>DPO when you have pairs of better and worse answers and want something simple; it trains like ordinary fine-tuning. GRPO when a program can score answers, so the model can explore and improve beyond your examples. PPO when you have a learned reward model and the experience to keep it stable; it's the most flexible and the most work.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Explain to a friend, without notes, what pre-training, SFT and preference tuning each add, and what a model would be like if you skipped each one.</p></aside>

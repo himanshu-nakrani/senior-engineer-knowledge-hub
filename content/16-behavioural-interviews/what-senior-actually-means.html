@@ -1,0 +1,30 @@
+title: What "senior" actually means
+about: Scope, judgement and other people's output
+level: Senior
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Dimension</th><th scope="col">SDE 2</th><th scope="col">Senior</th></tr></thead><tbody>
+<tr><td>Scope</td><td data-l="SDE 2">Features and components</td><td data-l="Senior">A system or a multi-month project across teams</td></tr>
+<tr><td>Ambiguity</td><td data-l="SDE 2">Clarifies a defined task</td><td data-l="Senior">Turns a vague goal into a plan with milestones</td></tr>
+<tr><td>Design</td><td data-l="SDE 2">Good design within a system</td><td data-l="Senior">Sets direction, weighs trade-offs, writes the design doc</td></tr>
+<tr><td>Influence</td><td data-l="SDE 2">Own work and code review</td><td data-l="Senior">Raises the team's quality; mentors; aligns other teams</td></tr>
+<tr><td>Ownership</td><td data-l="SDE 2">Delivers tasks</td><td data-l="Senior">Owns outcomes after launch: metrics, incidents, adoption</td></tr>
+<tr><td>Communication</td><td data-l="SDE 2">Clear status updates</td><td data-l="Senior">Explains trade-offs to leaders and gets decisions made</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Decisions:</strong> separate reversible decisions (move fast) from irreversible ones (go slow, write it down). Estimate with ranges and confidence. Name the trade-off you chose and what you gave up.</li>
+<li><strong>Technical debt:</strong> take it deliberately with a plan to repay; track it; tie paydown to business risk ("this flaky deploy costs 6 engineer-hours a week").</li>
+<li><strong>Influence without authority:</strong> write the proposal, gather data, talk to stakeholders one on one before the meeting, disagree openly, then commit to the decision.</li>
+<li><strong>Mentoring:</strong> review code to teach, pair on hard problems, delegate stretch work with support, and give specific feedback.</li>
+<li><strong>Business sense:</strong> know your users, your company's key metrics, and how your work moves them. Say no to work with low impact, with reasons.</li>
+</ul>
+<h4>The same task at two levels</h4>
+<p>A manager says: "Customers complain that exports are slow."</p>
+<div class="tw"><table><thead><tr><th scope="col">SDE 2</th><th scope="col">Senior</th></tr></thead><tbody>
+<tr><td>Profiles the export, finds a slow query, adds an index</td><td>Asks which customers, how slow, and what they do with the file. Learns that most want a nightly copy in their own system</td></tr>
+<tr><td>Ships it in a week and closes the ticket</td><td>Ships the index in two days to stop the pain, then proposes a scheduled export with numbers on demand</td></tr>
+<tr><td>Exports are faster</td><td>Exports are faster, manual ones fall by half, and two other teams reuse the scheduler</td></tr>
+</tbody></table></div>
+<p>The second person didn't write better code. They found the real problem, delivered in stages, and left something others could build on.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>What's the difference between a senior and a staff engineer?</summary><div>Mostly range. A senior makes one team or system succeed. A staff engineer works across teams, on problems nobody has been assigned: a standard, a migration, a risk no single team can see. The skills are the same, with more writing, more persuading and less direct control.</div></details>
+<details><summary>Tell me about a time you said no.</summary><div>Pick one where the request was reasonable and your reason was impact, not taste. Say what you understood them to need, what it would have cost, what you offered instead, and what happened. The best endings show the relationship survived.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Score yourself on each row of the table with one piece of evidence. The weakest row is your next project.</p></aside>

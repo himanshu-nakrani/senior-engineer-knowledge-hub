@@ -1,0 +1,40 @@
+title: Serving models fast
+about: Batching, quantising and sizing a deployment
+level: AI
+asked: Inference came up in 6 of 59 AI interview reports
+---
+<h4>GPU memory maths</h4>
+<div class="code"><div><span>Estimate</span></div><pre data-lang="text" tabindex="0"><code>Weights:  parameters × bytes per parameter
+  8B model in bf16 (2 bytes)   ≈ 16 GB
+  8B model in 4-bit            ≈ 4–5 GB
+  70B model in bf16            ≈ 140 GB  (needs 2+ large GPUs)
+KV cache per token ≈ 2 × layers × kv_heads × head_dim × 2 bytes
+  e.g. 32 layers × 8 kv heads × 128 dim → ~128 KB per token
+  → 8k-token context ≈ 1 GB per concurrent request
+Free memory after weights decides how many requests fit in a batch.</code></pre></div>
+<h4>Techniques</h4>
+<ul>
+<li><strong>Continuous batching:</strong> new requests join the running batch at each step instead of waiting for the whole batch to finish. Big throughput gains.</li>
+<li><strong>PagedAttention</strong> (vLLM): stores the <abbr title="key-value">KV</abbr> cache in fixed pages like OS virtual memory, avoiding fragmentation and allowing shared prefixes.</li>
+<li><strong>Prefix caching:</strong> reuse the KV cache for repeated prompt prefixes (system prompts).</li>
+<li><strong>Quantisation:</strong> INT8 or 4-bit (GPTQ, AWQ, GGUF for CPU and Mac via llama.cpp) cuts memory and often raises speed, with a small quality cost. Always re-run evals after quantising.</li>
+<li><strong>Speculative decoding:</strong> a small draft model proposes several tokens; the big model verifies them in one pass. Same output, lower latency.</li>
+<li><strong>Parallelism:</strong> tensor parallelism splits each layer across GPUs (fast interconnect needed); pipeline parallelism splits layers into stages.</li>
+<li><strong>Serving engines:</strong> vLLM, SGLang, TensorRT-LLM; Ollama and llama.cpp for local use. You'll still meet Hugging Face TGI in older stacks, but it went into maintenance mode in December 2025 and Hugging Face points new deployments to vLLM or SGLang.</li>
+<li><strong>Autoscaling:</strong> scale on queue depth or tokens in flight, not CPU. Model loading is slow (minutes), so keep warm capacity and use smaller models or pre-pulled images to cut cold starts.</li>
+</ul>
+<div class="code"><div><span>Shell</span></div><pre data-lang="bash" tabindex="0"><code># vLLM exposes an OpenAI-compatible HTTP server
+vllm serve your-org/your-model --tensor-parallel-size 2 \
+     --max-model-len 16384 --gpu-memory-utilization 0.90 --enable-prefix-caching</code></pre></div>
+<h4>Metrics to track</h4>
+<p>What users feel: time to first token and time between tokens, at p50 and p95, and the share of errors and timeouts.</p>
+<p>What you pay for: tokens per second on each GPU, requests waiting, GPU memory in use, and cost per million tokens.</p>
+<h4>Sizing a deployment, step by step</h4>
+<p>Suppose 50 requests a second at peak, each with 2,000 input tokens and 300 output tokens. That's 100,000 input and 15,000 output tokens a second. Now load-test one GPU with your model, your engine and real prompts. Say it handles 20,000 input and 2,500 output tokens a second with a p95 time to first token under 500 ms.</p>
+<p>Input needs 5 GPUs and output needs 6, so take 6, add 30% headroom, and deploy 8. The numbers here are examples; only your own load test counts, because prompt length and batch size change everything.</p>
+<h4>Separating prefill from decoding</h4>
+<p>Prefill is limited by compute, decoding by memory bandwidth, and on one GPU they get in each other's way: a long prompt arriving makes everyone's text stutter. Large deployments run them on separate machines and send the KV cache across a fast network. Smaller ones split long prompts into pieces and mix them in with decoding steps.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>Self-host or use an API?</summary><div>APIs win for most teams: best models, no GPU operations, pay per use. Self-hosting makes sense for strict data residency, very high steady volume where GPUs stay busy, heavy customisation, or offline use. Compare total cost including engineers' time and idle GPUs.</div></details>
+<details><summary>GPU utilisation shows 95% but throughput is poor. How can that be?</summary><div>The usual utilisation figure only means some kernel was running. With a batch of one, the GPU is "busy" and mostly waiting for memory. Look at tokens per second, batch size, and memory used for the KV cache. Raise concurrency until inter-token latency reaches your limit.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Estimate how many 8,000-token requests an 8B model in bf16 can hold at once on a 24 GB GPU, then on an 80 GB one.</p></aside>

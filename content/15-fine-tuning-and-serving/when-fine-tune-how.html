@@ -1,0 +1,57 @@
+title: When to fine-tune, and how
+about: Prompt, retrieve or train, and LoRA in practice
+level: AI
+asked: Fine-tuning came up in 4 of 59 AI interview reports
+---
+<div class="tw"><table><thead><tr><th scope="col">Goal</th><th scope="col">Best tool</th></tr></thead><tbody>
+<tr><td>Model lacks your company's knowledge</td><td>RAG (knowledge changes; fine-tuning bakes in stale facts)</td></tr>
+<tr><td>Model follows instructions but format or style is off</td><td>Better prompt and examples first; fine-tune if still inconsistent</td></tr>
+<tr><td>Narrow, high-volume task (classification, extraction) where a big model is too slow or costly</td><td>Fine-tune a small model, often distilled from a large one's outputs</td></tr>
+<tr><td>Specialised behaviour, tone or tool-use patterns</td><td>Supervised fine-tuning, then preference tuning</td></tr>
+<tr><td>Retrieval misses domain jargon</td><td>Fine-tune the embedding model or re-ranker</td></tr>
+</tbody></table></div>
+<h4>Data</h4>
+<ul><li>Quality beats quantity: a few hundred to a few thousand clean, diverse examples often suffice for a narrow task.</li><li>Deduplicate, remove personal data, balance classes, and hold out a test set from a different time period or users.</li><li>Format exactly like production inputs, including the system prompt.</li><li>Synthetic data from a strong model works well if a human reviews a sample and you filter by quality.</li></ul>
+<h4>Methods</h4>
+<ul>
+<li><strong>Full fine-tuning:</strong> updates all weights. Needs a lot of GPU memory (weights + gradients + optimiser state ≈ 16 bytes per parameter in mixed precision with Adam, so a 7B model needs ~110 GB+).</li>
+<li><strong><abbr title="low-rank adaptation">LoRA</abbr>:</strong> freeze the base model; learn two small matrices A (d×r) and B (r×d) per target layer so the update is <code>ΔW = BA</code>, with rank r like 8–64. Trains ~0.1–1% of parameters; adapters are small files you can swap per customer.</li>
+<li><strong><abbr title="LoRA on a quantised model">QLoRA</abbr>:</strong> LoRA on a 4-bit quantised base model, so a 7–8B model fine-tunes on one 24 GB GPU.</li>
+<li><strong><abbr title="direct preference optimisation">DPO</abbr></strong> on (prompt, preferred, rejected) triples to steer behaviour after SFT.</li>
+<li>Hosted fine-tuning from model providers removes infrastructure work for supported models.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import LoraConfig
+from trl import SFTTrainer, SFTConfig
+from datasets import load_dataset
+import torch
+
+base = "an-open-8b-instruct-model"               # pick one whose licence fits your use
+bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                         bnb_4bit_compute_dtype=torch.bfloat16)
+model = AutoModelForCausalLM.from_pretrained(
+    base, quantization_config=bnb, device_map="auto")
+
+lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
+                  target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
+                  task_type="CAUSAL_LM")
+
+ds = load_dataset("json", data_files={"train": "train.jsonl", "eval": "eval.jsonl"})
+trainer = SFTTrainer(model=model, peft_config=lora,       # the trainer attaches the adapter
+    train_dataset=ds["train"], eval_dataset=ds["eval"],
+    args=SFTConfig(output_dir="out", num_train_epochs=2, learning_rate=2e-4,
+                   per_device_train_batch_size=4, gradient_accumulation_steps=4,
+                   bf16=True, logging_steps=10, eval_strategy="steps", eval_steps=100))
+trainer.model.print_trainable_parameters()        # under 1% of all weights
+trainer.train()
+trainer.save_model("adapter")                     # saves only the small LoRA weights</code></pre></div>
+<ul><li>Watch for <strong>overfitting</strong> (eval loss rising), <strong>catastrophic forgetting</strong> (general skills dropping; mix in general data, use LoRA, fewer epochs), and evaluate on your task eval, not just loss.</li><li>Tools: Hugging Face Transformers, PEFT, TRL, Axolotl, Unsloth.</li></ul>
+<h4>LoRA's size, calculated</h4>
+<p>For one weight matrix of 4,096 × 4,096, full fine-tuning updates 16.8 million numbers. LoRA with rank 16 trains two matrices, 4,096 × 16 and 16 × 4,096: 131,072 numbers, or 0.8%. Apply it to every linear layer of the 8B model described in <a href="#p13">Part 13</a> and you train about 42 million parameters, 0.5% of the model. In 16-bit that's a file of about 84 MB, so you can keep one per customer and swap them on one shared base model.</p>
+<h4>Before you start, write three numbers down</h4>
+<ol><li>The score of your best prompt on the current model.</li><li>The score a bigger model reaches with the same prompt. That's roughly what distilling could give you.</li><li>The score at which you'd ship.</li></ol>
+<p>If the first two are close, fine-tuning buys cost and speed, not quality. If neither is near the third, the problem is probably the data or the task definition.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>A PM asks to fine-tune a model on the company wiki so it "knows" the company. What do you say?</summary><div>Fine-tuning is poor at reliably adding facts and they go stale when the wiki changes. RAG over the wiki gives fresher answers with citations and respects permissions. Fine-tuning is worth it later for tone, format or a cheaper model, measured against the RAG baseline on an eval set.</div></details>
+<details><summary>Your fine-tuned model is worse than the base model at things you didn't train. What do you do?</summary><div>That's catastrophic forgetting. Train less: fewer epochs, lower learning rate, lower rank. Mix in 10–20% general instruction data. Or keep the base model for everything else and send only the narrow task to the adapter. And add general-ability cases to your eval, so you see it before users do.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>For a task of your own, write the prompt-only baseline score, the score that would justify fine-tuning, and where the training examples would come from.</p></aside>

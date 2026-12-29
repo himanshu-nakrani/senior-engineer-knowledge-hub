@@ -1,0 +1,46 @@
+title: Design patterns worth knowing
+about: The ones that still earn their place, and when to skip them
+level: Core
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Pattern</th><th scope="col">Problem it solves</th><th scope="col">Real example</th></tr></thead><tbody>
+<tr><td>Factory</td><td data-l="Problem it solves">Create the right subclass from input</td><td data-l="Real example"><code>Notifier.create("sms")</code></td></tr>
+<tr><td>Builder</td><td data-l="Problem it solves">Objects with many optional parts</td><td data-l="Real example">HTTP request builders, query builders</td></tr>
+<tr><td>Singleton</td><td data-l="Problem it solves">One shared instance</td><td data-l="Real example">Config, connection pool. Prefer dependency injection; singletons hide dependencies and hurt tests</td></tr>
+<tr><td>Adapter</td><td data-l="Problem it solves">Make one interface look like another</td><td data-l="Real example">Wrap different LLM provider <abbr title="software development kit">SDK</abbr>s behind one <code>LLMClient</code></td></tr>
+<tr><td>Decorator</td><td data-l="Problem it solves">Add behaviour without changing the class</td><td data-l="Real example">Add caching, retries, logging around a client</td></tr>
+<tr><td>Facade</td><td data-l="Problem it solves">Simple front for a complex subsystem</td><td data-l="Real example"><code>OrderService.place()</code> calling inventory, payment, shipping</td></tr>
+<tr><td>Proxy</td><td data-l="Problem it solves">Control access to an object</td><td data-l="Real example">Lazy loading, access checks, remote stubs</td></tr>
+<tr><td>Strategy</td><td data-l="Problem it solves">Swap an algorithm at runtime</td><td data-l="Real example">Pricing rules, ranking functions, rate-limit algorithms</td></tr>
+<tr><td>Observer</td><td data-l="Problem it solves">Notify many listeners of a change</td><td data-l="Real example">Event bus, UI updates, webhooks</td></tr>
+<tr><td>Command</td><td data-l="Problem it solves">Turn an action into an object</td><td data-l="Real example">Undo/redo, job queues</td></tr>
+<tr><td>State</td><td data-l="Problem it solves">Behaviour depends on state</td><td data-l="Real example">Order lifecycle, vending machine, elevator</td></tr>
+<tr><td>Chain of responsibility</td><td data-l="Problem it solves">Pass a request along handlers</td><td data-l="Real example">Middleware, validation pipelines, guardrails</td></tr>
+<tr><td>Template method</td><td data-l="Problem it solves">Fixed steps with customisable parts</td><td data-l="Real example">Data import: read, validate, transform, save</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># State pattern: order lifecycle
+class OrderState:
+    def pay(self, o): raise ValueError("cannot pay now")
+    def ship(self, o): raise ValueError("cannot ship now")
+
+class Created(OrderState):
+    def pay(self, o): o.state = Paid()
+
+class Paid(OrderState):
+    def ship(self, o): o.state = Shipped()
+
+class Shipped(OrderState): pass
+
+class Order:
+    def __init__(self): self.state = Created()
+    def pay(self): self.state.pay(self)
+    def ship(self): self.state.ship(self)</code></pre></div>
+<h4>Patterns people mix up</h4>
+<div class="tw"><table><thead><tr><th scope="col">Pair</th><th scope="col">How to tell them apart</th></tr></thead><tbody>
+<tr><td>Strategy or State</td><td>With Strategy the caller picks the behaviour. With State the object switches itself as it moves through its life</td></tr>
+<tr><td>Decorator or Proxy</td><td>A decorator adds behaviour and can be stacked. A proxy controls access to the same behaviour</td></tr>
+<tr><td>Adapter or Facade</td><td>An adapter makes one interface match another. A facade hides many behind something simpler</td></tr>
+<tr><td>Factory or Builder</td><td>A factory decides which class to create. A builder decides how to assemble one complicated object</td></tr>
+</tbody></table></div>
+<p>In languages with first-class functions, several patterns shrink to almost nothing. A strategy is a function you pass in. A command is a closure in a queue. Say so in an interview; it shows you know the problem and not just the diagram.</p><h4>Interview question</h4><div class="qa">
+<details><summary>How would you add caching, retries and metrics to a client without touching it?</summary><div>Wrap it. Each concern is a decorator with the same interface: <code>Metrics(Cache(Retry(HttpClient())))</code>. Order matters: with the cache outside the retries, hits skip the retry logic entirely, and metrics on the outside measure what the caller really experiences.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Find three of these patterns in a codebase you work on. For each, say what would get worse without it.</p></aside>

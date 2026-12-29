@@ -1,0 +1,45 @@
+title: Which pattern is it?
+about: Read the clues in a problem and choose an approach in two minutes
+level: Core to senior
+asked: A DSA round came up in 26 of 59 AI interview reports
+---
+<p>Most interview problems are one of about fifteen patterns in disguise. Solving them quickly is mostly recognising them, and the problem statement gives it away more often than people think.</p>
+<h4>The input size tells you the speed you need</h4>
+<div class="tw"><table><thead><tr><th scope="col">If n is up to</th><th scope="col">You can afford</th><th scope="col">So think of</th></tr></thead><tbody>
+<tr><td>10</td><td>n!</td><td>Trying every order</td></tr>
+<tr><td>20</td><td>2ⁿ × n</td><td>Backtracking, bitmask DP</td></tr>
+<tr><td>500</td><td>n³</td><td>Interval DP, all-pairs shortest paths</td></tr>
+<tr><td>5,000</td><td>n²</td><td>DP over pairs, expanding around centres</td></tr>
+<tr><td>100,000</td><td>n log n</td><td>Sorting, heap, binary search, sweep line</td></tr>
+<tr><td>10 million</td><td>n</td><td>Hash map, two pointers, one pass</td></tr>
+<tr><td>10¹⁸</td><td>log n</td><td>Binary search, fast power, a formula</td></tr>
+</tbody></table></div>
+<p>No limits given? Ask. "Roughly how large can the input get?" is a good first question, and the answer rules out half the ideas.</p>
+<h4>Words that give it away</h4>
+<div class="tw"><table><thead><tr><th scope="col">The problem says</th><th scope="col">Try first</th></tr></thead><tbody>
+<tr><td>Longest or shortest <strong>subarray or substring</strong> with a property</td><td><a href="#two-pointers-sliding-window">Sliding window</a>. With negative numbers, <a href="#prefix-sums-hashing">prefix sums and a hash map</a></td></tr>
+<tr><td>Sorted array, or pairs that add up to something</td><td><a href="#two-pointers-sliding-window">Two pointers</a> or <a href="#binary-search-including-answer">binary search</a></td></tr>
+<tr><td>"Smallest speed, capacity or time such that…"</td><td><a href="#binary-search-including-answer">Binary search on the answer</a></td></tr>
+<tr><td>Next greater, next smaller, "how far until"</td><td><a href="#stacks-monotonic-stacks-queues">Monotonic stack</a></td></tr>
+<tr><td>Top k, k-th, "merge k", running median</td><td><a href="#heaps-top-k-intervals">Heap</a></td></tr>
+<tr><td>Fewest steps, every step costs the same</td><td><a href="#graphs">BFS</a>. Different costs: Dijkstra</td></tr>
+<tr><td>Order tasks that depend on each other</td><td><a href="#graphs">Topological sort</a></td></tr>
+<tr><td>Are these connected? Merge groups over time</td><td><a href="#core-data-structures-their">Union-find</a></td></tr>
+<tr><td>All combinations, all ways, <strong>list</strong> them</td><td><a href="#backtracking">Backtracking</a></td></tr>
+<tr><td><strong>How many</strong> ways, best total, is it possible</td><td><a href="#dynamic-programming">Dynamic programming</a></td></tr>
+<tr><td>Meetings, bookings, most at the same time</td><td><a href="#sweep-line-events-timeline">Sort the events</a></td></tr>
+<tr><td>Many words, prefixes, a dictionary</td><td><a href="#tries-segment-trees-fenwick">Trie</a></td></tr>
+<tr><td>Updates mixed with range questions</td><td><a href="#tries-segment-trees-fenwick">Fenwick or segment tree</a></td></tr>
+</tbody></table></div>
+<h4>When nothing fits</h4>
+<ol>
+<li>Solve a small case by hand, slowly, and notice what you did.</li>
+<li>Write the brute force and find the step it repeats. A data structure that makes that step instant is often the answer.</li>
+<li>Would it be easier if the input were sorted? If you went from right to left? If you counted what you don't want?</li>
+<li>Can you check an answer quickly? Then binary search may find it.</li>
+</ol>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>"Find the shortest subarray whose sum is at least K. Numbers can be negative." Why does a sliding window fail, and what works?</summary><div>A window relies on the sum growing when you extend it. With negative numbers it can shrink, so moving the left edge isn't safe. Use prefix sums and look for the closest earlier prefix that's smaller by at least K. A queue of prefix positions with increasing values does it in O(n): drop from the front once a position has been used, and drop from the back any prefix that isn't smaller than the new one.</div></details>
+<details><summary>The interviewer says your O(n log n) solution is fine. Do you mention O(n)?</summary><div>In one sentence, if you know it: "Counting would make it linear, at the cost of memory for the value range." Then ask whether they'd like it. Don't rewrite working code without being asked.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Take ten problems you've never seen. Spend two minutes on each, writing only the pattern, the reason and the expected cost. Then look up the answers. Do this once a week; it's the skill that mocks don't train.</p></aside>

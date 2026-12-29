@@ -1,0 +1,38 @@
+title: Convolutional and recurrent networks
+about: Shapes, parameters, and where they still win
+level: AI
+---
+<p>Transformers took over most of this ground, but both still run in cameras, phones and factories, and both still come up in interviews.</p>
+<h4>Convolution: one small detector, used everywhere</h4>
+<p>A kernel is a small grid of weights that slides over the image and scores how well each spot matches. The same weights are used at every position, so a cat in the corner is recognised by what was learned from a cat in the middle, with far fewer parameters.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+
+def conv2d(x, kernels, stride=1, pad=0):
+    """x: (C, H, W). kernels: (out, C, k, k). Returns (out, H', W')."""
+    x = np.pad(x, ((0, 0), (pad, pad), (pad, pad)))
+    k = kernels.shape[-1]
+    windows = sliding_window_view(x, (k, k), axis=(1, 2))[:, ::stride, ::stride]
+    return np.einsum("chwij,ocij-&gt;ohw", windows, kernels)</code></pre></div>
+<h4>The three sums they ask for</h4>
+<ul>
+<li><strong>Output size:</strong> (input + 2 × padding − kernel) ÷ stride + 1, rounded down. 224 with kernel 7, stride 2, padding 3 gives 112.</li>
+<li><strong>Parameters:</strong> (kernel² × channels in + 1) × channels out. 3×3 from 64 to 128 channels: (9 × 64 + 1) × 128 = 73,856.</li>
+<li><strong>Receptive field:</strong> how much of the image one output sees. Two 3×3 layers see 5×5, three see 7×7, with fewer weights than one 7×7 layer and more non-linearity.</li>
+</ul>
+<h4>Names worth knowing</h4>
+<div class="tw"><table><thead><tr><th scope="col">Idea</th><th scope="col">What it solved</th></tr></thead><tbody>
+<tr><td>Residual connections (ResNet)</td><td>Networks with 100 layers that can still be trained</td></tr>
+<tr><td>1×1 convolution</td><td>Mixes channels cheaply, to shrink or expand them</td></tr>
+<tr><td>Depthwise separable (MobileNet)</td><td>Filter each channel alone, then mix with 1×1: roughly eight times less work, for phones</td></tr>
+<tr><td>Skip links from encoder to decoder (U-Net)</td><td>Fine detail in segmentation, and in image generation</td></tr>
+<tr><td>One-stage detectors (YOLO)</td><td>All boxes in one pass, fast enough for video. Overlapping boxes are removed afterwards by non-maximum suppression</td></tr>
+</tbody></table></div>
+<h4>Recurrent networks</h4>
+<p>An <abbr title="recurrent neural network">RNN</abbr> reads one step at a time and carries a state forward. Going back through hundreds of steps multiplies the gradient hundreds of times, so it vanishes or explodes.</p>
+<p><strong><abbr title="long short-term memory">LSTM</abbr></strong> adds a memory that's changed by addition, with gates deciding what to forget, store and show. <strong>GRU</strong> is a simpler version with two gates. They can't be computed in parallel along the sequence, which is why transformers replaced them for long text. They remain useful for small streaming tasks, because each new step costs the same and needs little memory. State-space models such as Mamba revisit that idea at a larger scale.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>When would you still choose a convolutional network over a vision transformer?</summary><div>With limited data, because the assumption that neighbouring pixels belong together is built in. On a small device, where convolutions are well supported in hardware. And when latency is tight. With a large pre-trained model available and a normal server, start with a pre-trained transformer or a hybrid and fine-tune.</div></details>
+<details><summary>You have 2,000 labelled photos of product defects. What do you do?</summary><div>Don't train from scratch. Take a pre-trained model, freeze it and train a small classifier on its features as a first result. Then unfreeze the last blocks with a low learning rate. Add only changes that could really happen: light, small rotations, blur. Split by production batch so near-identical photos aren't on both sides. If good parts are plentiful and defects rare, also try learning what "normal" looks like and flagging the rest.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Work out the output size and parameter count for a 5×5 convolution, 32 channels in, 64 out, stride 2, padding 2, on a 64×64 image. You should get 32×32 and 51,264.</p></aside>

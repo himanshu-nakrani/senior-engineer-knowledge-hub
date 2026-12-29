@@ -1,0 +1,29 @@
+title: SLOs, incidents and post-mortems
+about: Error budgets, and running an incident calmly
+level: Senior
+---
+<ul>
+<li><strong>SLI</strong> (indicator): what you measure, e.g. share of requests under 300 ms and not 5xx.</li>
+<li><strong>SLO</strong> (objective): the target, e.g. 99.9% over 30 days.</li>
+<li><strong>SLA</strong> (agreement): the promise to customers with penalties, set looser than the SLO.</li>
+<li><strong>Error budget:</strong> 99.9% leaves 0.1%, about 43 minutes a month. If the budget is spent, slow down releases and fix reliability.</li>
+</ul>
+<div class="tw"><table class="num"><thead><tr><th scope="col">Availability</th><th scope="col">Downtime per year</th><th scope="col">Per month</th></tr></thead><tbody>
+<tr><td>99%</td><td>3.65 days</td><td>7.3 hours</td></tr>
+<tr><td>99.9%</td><td>8.8 hours</td><td>43 minutes</td></tr>
+<tr><td>99.99%</td><td>53 minutes</td><td>4.4 minutes</td></tr>
+<tr><td>99.999%</td><td>5.3 minutes</td><td>26 seconds</td></tr>
+</tbody></table></div>
+<p>Two services in series at 99.9% each give about 99.8%. Redundancy in parallel raises availability; dependencies in series lower it.</p>
+<h4>During an incident</h4>
+<ol><li>Declare it and name roles: incident commander, communications, people working the fix.</li><li><strong>Mitigate first</strong> (roll back, fail over, turn off a flag, add capacity). Root cause comes later.</li><li>Post updates on a fixed rhythm.</li><li>Confirm recovery with metrics, then close.</li></ol>
+<h4>Blameless post-mortem</h4>
+<p>Timeline, impact (users, minutes, money), root cause and contributing factors (use "5 whys"), what went well, what went badly, and action items with owners and dates. Focus on what in the system allowed a person's mistake to cause harm.</p>
+<p><strong>Disaster recovery:</strong> RPO (how much data you can lose) and RTO (how long you can be down) drive the design: backups only, warm standby, or active-active regions. Test restores; untested backups don't count.</p>
+<h4>Burn rate, worked out</h4>
+<p>A 99.9% objective over 30 days allows 0.1% errors. If the current error rate is 1.44%, you're using the budget 14.4 times faster than allowed. One hour at that rate uses 14.4 ÷ 720 hours = 2% of the month's budget. That's a sensible point to wake someone. A burn rate of 1 finishes the budget exactly at the end of the month and needs no action.</p>
+<p>Use two windows together: page if the rate is high over the last hour <em>and</em> over the last five minutes. The long one avoids noise; the short one makes the alert stop soon after you fix the problem.</p>
+<h4>When the budget is gone</h4>
+<p>Write the policy before you need it: feature releases pause, reliability work goes first, and a named person can grant exceptions. If nothing changes when the budget runs out, the objective is decoration.</p><h4>Interview question</h4><div class="qa">
+<details><summary>A product manager asks for 100% uptime. How do you answer?</summary><div>Explain that users can't see the difference past a certain point, because their own network fails more often. Each extra nine costs several times more in engineering and slows releases. Ask which moments truly matter, such as checkout on sale days, and offer a stricter target there with a relaxed one elsewhere.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write one SLI and one SLO for a service you know, then work out its monthly error budget in minutes.</p></aside>

@@ -1,0 +1,27 @@
+title: Design docs and decision records
+about: Write a page that gets a decision made
+level: Senior
+---
+<p>Senior engineers are judged on writing. A good design doc lets people disagree early, when change is cheap.</p>
+<div class="code"><div><span>Design doc template</span></div><pre data-lang="text" tabindex="0"><code>Title, author, reviewers, status, date
+1. Context        - what problem, who has it, why now, with numbers
+2. Goals          - measurable outcomes
+3. Non-goals      - what we will deliberately not do
+4. Proposal       - architecture diagram, APIs, data model, key flows
+5. Alternatives   - 2-3 options considered and why rejected
+6. Risks          - failure modes, security, privacy, cost
+7. Rollout        - phases, feature flags, migration, rollback plan
+8. Metrics        - how we'll know it worked; alerts
+9. Open questions</code></pre></div>
+<p><strong>ADR (architecture decision record):</strong> a short file per decision: context, decision, consequences. It answers "why is it like this?" two years later. Use the C4 model for diagrams: context (system and users), containers (services and stores), components, then code only if needed.</p>
+<h4>How reviewers read your doc</h4>
+<ul>
+<li><strong>Is the problem real?</strong> Put a number in the first paragraph. "Checkout fails for 0.8% of users, about 4,000 orders a month."</li>
+<li><strong>Is it the smallest thing that works?</strong> Include "do nothing" and "buy it" among the alternatives.</li>
+<li><strong>What happens when it breaks?</strong> Go through each dependency being slow, down, or wrong.</li>
+<li><strong>Can we undo it?</strong> Name the step after which rollback gets hard.</li>
+<li><strong>Who carries it?</strong> On-call load, cost per month, and which team owns it in a year.</li>
+</ul>
+<p>Send it to your two toughest reviewers before the meeting. A design review is for decisions, not for hearing the idea for the first time.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Two senior engineers disagree about your design. How do you get to a decision?</summary><div>Find out what each is optimising for; they're usually weighing the same facts differently. Write both options with the trade-off in one table, agree which criteria matter most, and test the riskiest assumption cheaply if you can. If it's still split, name who decides and by when. Record the decision and what would make you revisit it.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write a one-page ADR for a technical decision your team made last quarter, including the option you rejected and why.</p></aside>

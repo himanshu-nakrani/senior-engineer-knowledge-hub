@@ -1,0 +1,43 @@
+title: HTTP caching, cookies and CORS
+about: The browser rules behind most "works on my machine" bugs
+level: Core
+---
+<p>Three browser mechanisms cause a large share of "it works in Postman but not in the browser" tickets. Each is a small set of headers with exact rules.</p>
+<h4>Caching: who may keep a copy, and for how long</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Header</th><th scope="col">What it says</th><th scope="col">Use it for</th></tr></thead><tbody>
+<tr><td><code>Cache-Control: max-age=31536000, immutable</code></td><td data-l="What it says">Keep it a year and never ask again</td><td data-l="Use it for">Files with a hash in the name, such as <code>app.3f9c1.js</code></td></tr>
+<tr><td><code>Cache-Control: no-cache</code></td><td data-l="What it says">You may store it, but check with me before each use</td><td data-l="Use it for">The HTML page that names those hashed files</td></tr>
+<tr><td><code>Cache-Control: no-store</code></td><td data-l="What it says">Never write it anywhere</td><td data-l="Use it for">Bank statements, medical records</td></tr>
+<tr><td><code>Cache-Control: private</code></td><td data-l="What it says">The browser may keep it; shared caches may not</td><td data-l="Use it for">Anything specific to one user</td></tr>
+<tr><td><code>stale-while-revalidate=60</code></td><td data-l="What it says">Serve the old copy for up to 60 s while fetching a new one</td><td data-l="Use it for">Feeds and listings where instant beats perfect</td></tr>
+<tr><td><code>ETag</code> with <code>If-None-Match</code></td><td data-l="What it says">Here's a fingerprint; ask if it changed</td><td data-l="Use it for">Large responses that rarely change (304 has no body)</td></tr>
+</tbody></table></div>
+<p><strong>Vary</strong> tells caches which request headers change the answer. Forget <code>Vary: Accept-Encoding</code> and some browsers get bytes they can't read. Cache a page that depends on a cookie, and one user gets another's content. That second mistake has leaked real accounts.</p>
+<h4>Cookies: the flags that matter</h4>
+<ul>
+<li><strong>HttpOnly:</strong> JavaScript can't read it, so a cross-site scripting bug can't simply steal the session.</li>
+<li><strong>Secure:</strong> sent only over HTTPS.</li>
+<li><strong>SameSite:</strong> <code>Lax</code> withholds the cookie on cross-site form posts, which blocks most request forgery. <code>Strict</code> withholds it on every cross-site navigation. <code>None</code> sends it everywhere and requires <code>Secure</code>.</li>
+<li><strong>Domain and Path:</strong> leave Domain out unless subdomains really need the cookie. A <code>__Host-</code> name prefix makes the browser enforce the safe settings.</li>
+</ul>
+<h4>CORS: a browser rule, not server security</h4>
+<p>By default, script on <code>app.example.com</code> can send a request to <code>api.example.com</code> but can't read the reply. CORS headers let the API give permission. For anything beyond a simple GET or form post, the browser first sends an <code>OPTIONS</code> <strong>preflight</strong> asking which methods and headers are allowed.</p>
+<div class="code"><div><span>HTTP exchange</span></div><pre data-lang="text" tabindex="0"><code>OPTIONS /orders HTTP/1.1
+Origin: https://app.example.com
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: content-type, authorization
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example.com
+Access-Control-Allow-Methods: GET, PUT
+Access-Control-Allow-Headers: content-type, authorization
+Access-Control-Allow-Credentials: true
+Access-Control-Max-Age: 600
+Vary: Origin</code></pre></div>
+<p>With credentials allowed, the origin can't be <code>*</code>; name it exactly. Reflecting back whatever origin arrives, with credentials on, gives every website access to your users' data. CORS protects your users from other sites. It does nothing against curl, so the API still has to check authorisation.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>You deployed a new front end and some users get a blank page. What happened?</summary><div>Their browser cached the old HTML, which points to script files the deploy deleted. Serve HTML with <code>no-cache</code>, give assets hashed names with a one-year lifetime, and keep the previous version's files available for a while after each deploy.</div></details>
+<details><summary>Where would you keep a login token in a single-page app?</summary><div>In an <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie, usually set by a small backend for the front end. <code>localStorage</code> can be read by any script on the page, so one compromised dependency can take every session.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Treating CORS errors by allowing every origin with credentials.</li><li>Caching a personalised page in a <abbr title="content delivery network: copies of your files near users">CDN</abbr>.</li><li>Using <code>no-cache</code> when you mean <code>no-store</code>.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Open your browser's network tab on a site you use daily. Find one response served from cache, one 304 and one preflight, and explain the headers that caused each.</p></aside>

@@ -1,0 +1,16 @@
+title: Debugging and profiling
+about: Find the cause methodically, then measure before you speed it up
+level: Core to senior
+---
+<h4>The method</h4>
+<ol><li><strong>Reproduce</strong> reliably. A bug you can't reproduce, you can't confirm fixed.</li><li><strong>Narrow down:</strong> binary search the input, the code path, or the commit (<code>git bisect</code>).</li><li><strong>Form one hypothesis</strong> and test it. Change one thing at a time.</li><li><strong>Fix the cause</strong>, not the symptom, and add a test.</li><li><strong>Ask why it got through:</strong> missing test, missing alert, unclear API?</li></ol>
+<h4>Tools</h4>
+<ul><li>Debuggers (<code>pdb</code>/<code>breakpoint()</code>, IDE debuggers) with conditional breakpoints.</li><li>CPU profilers: <code>cProfile</code>, <code>py-spy</code> (attach to a running process), async-profiler for <abbr title="Java virtual machine">JVM</abbr>. Read the result as a <strong>flame graph</strong>: wide bars are where time goes.</li><li>Memory: <code>tracemalloc</code>, heap dumps. Leaks are usually caches without limits, listeners never removed, or growing global lists.</li><li>Production: structured logs with request IDs, distributed traces, and metrics. Compare a good request with a bad one.</li></ul>
+<h4>Bugs that vanish when you look</h4>
+<p>If adding a log line makes the bug disappear, suspect timing: a race, a missing <code>await</code>, uninitialised memory. Don't step through it. Raise the odds instead. Run the test a thousand times. Add random sleeps at suspicious points. Use a race detector (<code>go test -race</code>, ThreadSanitizer). Log to memory rather than to disk.</p>
+<h4>Reading a flame graph</h4>
+<p>Width is time; height is only call depth. Look for the widest plateau at the top, because that's where the CPU actually is. A wide bar whose children cover it completely isn't slow itself. Then ask whether the code should run less often before you ask how to make it faster.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>Latency doubled after a deploy. Walk me through it.</summary><div>Confirm with metrics which endpoints and percentiles moved and exactly when. Diff the deploy. Check traces for which span grew. Usual suspects: a new N+1 query, a missing index, a new synchronous call, a changed timeout or pool size, more logging. Roll back first if users are hurting, then investigate.</div></details>
+<details><summary>One request in a thousand takes 5 seconds. The rest take 50 ms. How do you find out why?</summary><div>Averages will hide it, so look at traces from only the slow ones and compare them with normal ones. Exactly 5 seconds suggests a timeout: a DNS retry, a connection pool wait, a lock wait. Check whether slow requests share a host, a customer, a cache miss or a moment (a <abbr title="garbage collection">GC</abbr> pause, a cron job). Round numbers are nearly always somebody's default setting.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Profile a slow script with <code>py-spy</code> or <code>cProfile</code>. Write down your guess first, then compare it with the widest bar in the flame graph.</p></aside>

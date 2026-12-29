@@ -1,0 +1,50 @@
+title: Notification system
+about: Many channels, preferences, and never sending twice
+level: Senior
+---
+<p><strong>Requirements:</strong> other services ask it to send push, SMS, email and in-app messages: a shipped order, a login code, an offer. It respects each person's choices and quiet hours. Login codes (OTPs) arrive within seconds. Nothing is sent twice. 50 million messages a day, with peaks of 20,000 a second during campaigns.</p>
+<figure><div aria-label="Diagram" class="fg" role="group" tabindex="0"><svg aria-label="Notification system pipeline" role="img" viewBox="0 0 760 210">
+<rect class="bx" height="50" rx="6" width="110" x="10" y="80"></rect><text text-anchor="middle" x="65" y="102">Order, auth,</text><text text-anchor="middle" x="65" y="118">marketing</text>
+<rect class="bxa" height="50" rx="6" width="120" x="150" y="80"></rect><text text-anchor="middle" x="210" y="102">Notification</text><text text-anchor="middle" x="210" y="118">API</text>
+<rect class="bxg" height="40" rx="6" width="120" x="150" y="160"></rect><text text-anchor="middle" x="210" y="185">Prefs + templates</text>
+<rect class="bxs" height="40" rx="6" width="120" x="300" y="15"></rect><text text-anchor="middle" x="360" y="40">OTP queue</text>
+<rect class="bxs" height="40" rx="6" width="120" x="300" y="85"></rect><text text-anchor="middle" x="360" y="110">Transactional</text>
+<rect class="bxs" height="40" rx="6" width="120" x="300" y="155"></rect><text text-anchor="middle" x="360" y="180">Bulk / marketing</text>
+<rect class="bxa" height="40" rx="6" width="110" x="460" y="85"></rect><text text-anchor="middle" x="515" y="110">Channel workers</text>
+<rect class="bx" height="34" rx="6" width="140" x="610" y="20"></rect><text text-anchor="middle" x="680" y="42">Push (FCM / APNs)</text>
+<rect class="bx" height="34" rx="6" width="140" x="610" y="64"></rect><text text-anchor="middle" x="680" y="86">SMS providers</text>
+<rect class="bx" height="34" rx="6" width="140" x="610" y="108"></rect><text text-anchor="middle" x="680" y="130">Email provider</text>
+<rect class="bx" height="34" rx="6" width="140" x="610" y="152"></rect><text text-anchor="middle" x="680" y="174">In-app inbox</text>
+<path class="ln" d="M120 105 H148" marker-end="url(#ar)"></path><path class="ln" d="M210 130 V158" marker-end="url(#ar)"></path>
+<path class="ln" d="M270 95 L298 38" marker-end="url(#ar)"></path><path class="ln" d="M270 105 H298" marker-end="url(#ar)"></path><path class="ln" d="M270 115 L298 172" marker-end="url(#ar)"></path>
+<path class="ln" d="M420 35 L458 98" marker-end="url(#ar)"></path><path class="ln" d="M420 105 H458" marker-end="url(#ar)"></path><path class="ln" d="M420 175 L458 115" marker-end="url(#ar)"></path>
+<path class="ln" d="M570 98 L608 38" marker-end="url(#ar)"></path><path class="ln" d="M570 102 L608 82" marker-end="url(#ar)"></path><path class="ln" d="M570 108 L608 124" marker-end="url(#ar)"></path><path class="ln" d="M570 112 L608 168" marker-end="url(#ar)"></path>
+</svg></div><figcaption>Separate queues by priority so a marketing blast never delays an OTP.</figcaption></figure>
+<h4>One message, step by step</h4>
+<ol>
+<li>A service calls <code>POST /notify</code> with the user, the type, the data, a priority and an idempotency key.</li>
+<li>The API looks for the key. If it's been used before, the work stops here.</li>
+<li>It reads the person's settings: which channels, which quiet hours, and whether they've opted out of marketing.</li>
+<li>It fills in the template in their language and puts the message on a queue.</li>
+<li>A worker for that channel sends it through a provider and records the result.</li>
+</ol>
+<h4>Why there are three queues</h4>
+<p>Login codes, order updates and marketing each get their own queue and workers. With a single queue, a campaign of 10 million messages would stand in front of somebody's login code. Marketing also has a speed limit, so it can't use up what the providers allow you.</p>
+<h4>When a provider fails</h4>
+<ul>
+<li>Retry with growing delays, and only for errors that may pass.</li>
+<li>After repeated failures, stop calling that provider for a while and use a second one. This matters most for SMS.</li>
+<li>"Sent" isn't "delivered". Providers report delivery later, through webhooks, so store both.</li>
+</ul>
+<h4>Not annoying people</h4>
+<ul>
+<li>Set a limit for each person, such as two marketing messages a day.</li>
+<li>Combine repeats: "3 new messages" instead of three pushes.</li>
+<li>Send campaigns at a good hour in the person's own time zone, from a table of scheduled messages.</li>
+<li>Follow the law: an unsubscribe link in email, and in India registered templates for business SMS (DLT).</li>
+</ul>
+<h4>What to store</h4>
+<p>One row for each message: person, type, channel, status and times. It fills the in-app inbox, and it answers "did you send it?" Split the table by month, so old rows are cheap to drop.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>How do you stop a retry from sending the same SMS twice?</summary><div>Record the notification with a unique key before sending, then mark the attempt. If the provider times out you don't know whether it was sent, so pass your own reference and ask for its status before trying again, if the provider supports that. For OTPs a rare duplicate is better than silence; for a payment reminder it isn't. Choose per type.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>A campaign of 10 million messages starts while users are signing in with OTPs. Explain what keeps the OTPs fast, then work out how long the campaign takes at 5,000 a second.</p></aside>

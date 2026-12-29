@@ -1,0 +1,39 @@
+title: CI/CD and deployment strategies
+about: Blue-green, canary, and infrastructure as code
+level: Core
+---
+<div class="code"><div><span>YAML</span></div><pre data-lang="yaml" tabindex="0"><code># GitHub Actions sketch
+on: [pull_request, push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install uv &amp;&amp; uv sync
+      - run: uv run ruff check . &amp;&amp; uv run pytest -q
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build_and_push.sh &amp;&amp; ./deploy_canary.sh</code></pre></div>
+<ul>
+<li><strong>Rolling:</strong> replace instances a few at a time. Default, cheap.</li>
+<li><strong>Blue-green:</strong> run the new version beside the old and switch traffic at once. Instant rollback; double capacity briefly.</li>
+<li><strong>Canary:</strong> send 1%, then 10%, then 50% of traffic to the new version while comparing error rate and latency; roll back automatically if worse.</li>
+<li><strong>Feature flags:</strong> deploy code dark and turn it on per user group. Separates deploy from release and makes rollback a config change.</li>
+<li><strong>Infrastructure as code:</strong> Terraform or Pulumi describe infrastructure in version control. Plan before apply, keep state in a locked remote backend, use modules, and detect drift (manual changes).</li>
+<li><strong>GitOps:</strong> Argo CD or Flux keep the cluster matching what's in a repository.</li>
+</ul>
+<h4>Are you getting better? Five measures</h4>
+<p><a href="https://dora.dev/guides/dora-metrics/">DORA's research</a> measures speed and stability separately:</p>
+<ul>
+<li><strong>Speed:</strong> how often you deploy, how long a change takes to reach production, and how fast you recover from a failed deployment.</li>
+<li><strong>Stability:</strong> the share of deployments that fail, and the share that are unplanned repairs (the rework rate, added in 2024).</li>
+</ul>
+<p>The interesting finding is that the two rise together. Small, frequent changes are easier to test, understand and undo.</p>
+<h4>Database changes in a pipeline</h4>
+<p>During a rolling deploy, old and new code run side by side, so every schema change has to work with both. Run additive migrations before the code and removals in a later release. A migration that can't be separated from its code deploy is the most common reason a rollback fails.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Your canary shows a 0.2% error rate against 0.1% on the old version. Do you roll back?</summary><div>Check how much data that is. With 5,000 requests each, it's 10 errors against 5, which could be chance. Wait for enough traffic or compare more signals, and look at what the errors are: one new kind of exception is worse than a few more timeouts. Decide the rule before the release, so nobody argues while users wait.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write the rule your canary would use to roll back by itself: which metric, compared with what, over how long.</p></aside>

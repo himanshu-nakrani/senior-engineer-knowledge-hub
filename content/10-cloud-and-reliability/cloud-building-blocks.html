@@ -1,0 +1,34 @@
+title: Cloud building blocks
+about: The services that matter on AWS, with GCP and Azure names
+level: Core
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Need</th><th scope="col">AWS</th><th scope="col">GCP</th><th scope="col">Azure</th></tr></thead><tbody>
+<tr><td>Virtual machines</td><td data-l="AWS">EC2</td><td data-l="GCP">Compute Engine</td><td data-l="Azure">Virtual Machines</td></tr>
+<tr><td>Containers, managed Kubernetes</td><td data-l="AWS">ECS, EKS</td><td data-l="GCP">Cloud Run, GKE</td><td data-l="Azure">Container Apps, AKS</td></tr>
+<tr><td>Functions</td><td data-l="AWS">Lambda</td><td data-l="GCP">Cloud Run functions</td><td data-l="Azure">Functions</td></tr>
+<tr><td>Object storage</td><td data-l="AWS">S3</td><td data-l="GCP">Cloud Storage</td><td data-l="Azure">Blob Storage</td></tr>
+<tr><td>Managed SQL</td><td data-l="AWS">RDS, Aurora</td><td data-l="GCP">Cloud SQL, AlloyDB, Spanner</td><td data-l="Azure">Azure SQL, PostgreSQL</td></tr>
+<tr><td>Key-value / NoSQL</td><td data-l="AWS">DynamoDB</td><td data-l="GCP">Firestore, Bigtable</td><td data-l="Azure">Cosmos DB</td></tr>
+<tr><td>Queue / stream</td><td data-l="AWS">SQS, SNS, Kinesis, MSK</td><td data-l="GCP">Pub/Sub</td><td data-l="Azure">Service Bus, Event Hubs</td></tr>
+<tr><td>Warehouse</td><td data-l="AWS">Redshift</td><td data-l="GCP">BigQuery</td><td data-l="Azure">Microsoft Fabric, Synapse</td></tr>
+<tr><td>Managed AI models</td><td data-l="AWS">Bedrock, SageMaker</td><td data-l="GCP">Gemini Enterprise Agent Platform (called Vertex AI until 2026)</td><td data-l="Azure">Microsoft Foundry (formerly Azure AI Foundry)</td></tr>
+<tr><td>Identity and access</td><td data-l="AWS"><abbr title="identity and access management">IAM</abbr></td><td data-l="GCP">IAM</td><td data-l="Azure">Entra ID, <abbr title="role-based access control">RBAC</abbr></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Regions and availability zones:</strong> a region has several isolated data centres (AZs). Run across at least two AZs for availability; multiple regions for disaster recovery or latency.</li>
+<li><strong>Networking:</strong> a <abbr title="virtual private cloud">VPC</abbr> with public subnets (load balancers) and private subnets (apps, databases). Security groups act as instance firewalls. <abbr title="network address translation">NAT</abbr> gateways let private instances reach out. Private endpoints keep traffic to managed services off the internet.</li>
+<li><strong>IAM:</strong> grant roles to services, not long-lived keys to people. Least privilege. Use short-lived credentials.</li>
+<li><strong>Cost:</strong> the usual big items are compute left running, data transfer out (and cross-AZ traffic), NAT gateway charges, oversized databases, and GPU instances. Use autoscaling, reserved or committed-use discounts for steady load, spot instances for interruptible work, and tags to see who spends what.</li>
+<li><strong>GPUs for AI:</strong> know the common types and their memory. An NVIDIA L4 or A10G has 24 GB, an H100 has 80 GB and an H200 has 141 GB. Ask for quota early, because new accounts often have none. Idle GPUs are the fastest way to burn money.</li>
+</ul>
+<h4>How a request reaches a private service</h4>
+<p>DNS → <abbr title="content delivery network: copies of your files near users">CDN</abbr> and web firewall → load balancer in a public subnet → app in a private subnet → database in an isolated subnet. Security groups refer to each other instead of to IP ranges: "the database accepts port 5432 only from the app's group". Nothing except the load balancer has a public address, and administrators use an audited session tool rather than an open SSH port.</p>
+<h4>Serverless functions, containers or machines?</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Good for</th><th scope="col">Watch out for</th></tr></thead><tbody>
+<tr><td>Functions</td><td data-l="Good for">Spiky or rare work, glue between services</td><td data-l="Watch out for">Cold starts, time limits, opening too many database connections</td></tr>
+<tr><td>Managed containers</td><td data-l="Good for">Most web services</td><td data-l="Watch out for">Less control over the network and hardware</td></tr>
+<tr><td>Kubernetes</td><td data-l="Good for">Many services and a platform team</td><td data-l="Watch out for">The upkeep: upgrades, networking, security</td></tr>
+<tr><td>Virtual machines</td><td data-l="Good for">Databases, special hardware, old software</td><td data-l="Watch out for">Patching is your job</td></tr>
+</tbody></table></div><h4>Interview question</h4><div class="qa">
+<details><summary>The cloud bill doubled. Where do you look?</summary><div>Group cost by service, then by tag and by day, and find the date it changed. The usual surprises: traffic between zones or out to the internet, NAT gateway processing charges, debug logging left on, forgotten volumes and snapshots, a GPU nobody switched off. Fix the cause, then add budget alerts and required owner tags so the next one is noticed in days.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Draw the network for a three-tier app: subnets, security groups, and the path of one request. Mark what is reachable from the internet.</p></aside>

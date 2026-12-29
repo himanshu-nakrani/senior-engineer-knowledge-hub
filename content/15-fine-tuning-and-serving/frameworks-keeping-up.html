@@ -1,0 +1,29 @@
+title: Frameworks and keeping up
+about: Which to learn, and how to ignore the rest
+level: AI
+---
+<p>Adverts name frameworks more often than interviewers ask about them. Know what each one is for, use one of them well, and be able to work without any.</p>
+<h4>How often adverts name them</h4>
+<p>In <a href="https://aishippingblog.com/p/what-1000-job-descriptions-reveal">one count of more than 1,000 AI engineer adverts</a>, published in March 2026, 19% named LangChain, 8% LangGraph and 6% LlamaIndex. In <a href="https://agentic-engineering-jobs.com/ai-agent-frameworks-job-market-2026">1,135 adverts for work on agents</a> from April and May 2026, it was 35% for LangChain and 23% for LangGraph.</p>
+<h4>What each one is for</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Name</th><th scope="col">Good for</th><th scope="col">Worth knowing</th></tr></thead><tbody>
+<tr><td>LangGraph</td><td data-l="Good for">Agents built as a graph of steps, with saved state, pauses for approval, and resuming</td><td data-l="Worth knowing">The one to learn first if adverts near you name LangChain</td></tr>
+<tr><td>LangChain</td><td data-l="Good for">Ready-made connections to models, stores and file types</td><td data-l="Worth knowing">Quick to start. Keep your prompts in your own code</td></tr>
+<tr><td>LlamaIndex</td><td data-l="Good for">Loading, splitting and searching documents</td><td data-l="Worth knowing">Helpful when getting documents in is the hard part</td></tr>
+<tr><td>DSPy</td><td data-l="Good for">Improving prompts automatically against a score</td><td data-l="Worth knowing">Needs an eval set first</td></tr>
+<tr><td>Agent <abbr title="software development kit">SDK</abbr>s from model providers</td><td data-l="Good for">A small loop with tools, hand-offs and tracing</td><td data-l="Worth knowing">Little to learn. Designed around one provider's models</td></tr>
+<tr><td>Microsoft Agent Framework</td><td data-l="Good for">Python and .NET teams on Azure</td><td data-l="Worth knowing">Version 1.0 came out in April 2026. It takes over from AutoGen and Semantic Kernel, so don't start new work on those</td></tr>
+</tbody></table></div>
+<h4>When plain code is better</h4>
+<p>Many AI features follow fixed steps: search, answer, check. Forty lines of Python do that, and they're easy to read, test and debug. A framework earns its place when you need saved state, pauses, retries and tracing, and would otherwise write them yourself.</p>
+<h4>Hugging Face</h4>
+<p>This is where open models and datasets live. Read the model card before you use one: the licence, what it was trained on, and what it's bad at.</p>
+<h4>Keeping up without drowning</h4>
+<ul>
+<li>Read the release notes of the providers you use, and one or two newsletters.</li>
+<li>Read one important paper a week. Start with the summary, the figures and the limits.</li>
+<li>Check facts such as prices and context sizes again before you rely on them, including the ones in this hub.</li>
+</ul>
+<h4>Interview question</h4><div class="qa">
+<details><summary>How do you decide whether to adopt an agent framework?</summary><div>Write down what you need: durable state, human approval, streaming, tracing. Build one real case in plain code and in the framework. Keep the framework if it removes work you'd otherwise do, and if you can still see the exact prompt it sends. Leave it if you spend your time reading its source. Either way, keep your prompts, tools and evals in your own code so you can move.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Rebuild one framework-based example in plain code, then list what the framework gave you and what it hid.</p></aside>

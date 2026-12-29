@@ -1,0 +1,89 @@
+title: Hands-on round: late deliveries
+about: A CSV, sixty minutes and one hidden trap
+level: AI
+---
+<p>Some ML loops give you a CSV and an hour. In one 2026 report, the candidate was turned down at exactly this round. They're watching how you work: do you look before modelling, do you start simple, do you notice the trap?</p>
+<h4>The data</h4>
+<p>Run this to make 20,000 food orders. One column is a trap. Look for it before you read on.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np, pandas as pd
+
+rng, n = np.random.default_rng(7), 20_000
+placed = (pd.Timestamp("2026-01-01")
+          + pd.to_timedelta(np.sort(rng.uniform(0, 180, n)), unit="D"))
+df = pd.DataFrame({
+    "placed_at": placed,
+    "distance_km": rng.gamma(2, 1.6, n).round(1),
+    "items": rng.poisson(2.5, n) + 1,
+    "restaurant_id": rng.integers(0, 300, n),
+    "rain": rng.random(n) &lt; 0.15,
+})
+slow = rng.normal(0, 0.7, 300)[df.restaurant_id]                 # some kitchens are slow
+rush = df.placed_at.dt.hour.isin([12, 13, 19, 20, 21])
+z = -3.4 + 0.32 * df.distance_km + 0.12 * df["items"] + 1.0 * df.rain + 0.9 * rush + slow
+df["late"] = (rng.random(n) &lt; 1 / (1 + np.exp(-z))).astype(int)
+# a trap
+df["support_contacted"] = (rng.random(n) &lt; np.where(df.late, 0.6, 0.03)).astype(int)
+df.loc[rng.random(n) &lt; 0.08, "distance_km"] = np.nan
+df.to_csv("orders.csv", index=False)</code></pre></div>
+<h4>A plan for 60 minutes</h4>
+<div class="tw"><table><thead><tr><th scope="col">Minutes</th><th scope="col">Do</th></tr></thead><tbody>
+<tr><td>0–10</td><td>Ask what the prediction is for and <strong>when</strong> it's made. Here: when the order is placed, so we can warn the customer</td></tr>
+<tr><td>10–20</td><td>Size, label balance, missing values, odd values, late rate by hour and distance</td></tr>
+<tr><td>20–25</td><td>Split by time, choose a metric, and work out what guessing scores</td></tr>
+<tr><td>25–35</td><td>Logistic regression on obvious columns</td></tr>
+<tr><td>35–50</td><td>Boosting, then one or two features with a reason behind them</td></tr>
+<tr><td>50–60</td><td>Where it's wrong, what you'd do next, and what you'd check before launch</td></tr>
+</tbody></table></div>
+<h4>One complete pass</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np, pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import average_precision_score
+
+df = pd.read_csv("orders.csv", parse_dates=["placed_at"]).sort_values("placed_at")
+print(df.shape, "late:", df.late.mean().round(3))
+print(df.isna().mean().loc[lambda s: s &gt; 0])                     # what's missing?
+
+df["hour"] = df.placed_at.dt.hour
+df["weekend"] = df.placed_at.dt.dayofweek &gt;= 5
+# How often this kitchen was late before this order: shift() keeps today's answer out
+past = df.groupby("restaurant_id").late
+seen, late_before = past.cumcount(), past.cumsum() - df.late
+# pulled towards 20% at first
+df["kitchen_late_rate"] = (late_before + 20 * 0.2) / (seen + 20)
+
+cut = int(len(df) * 0.8)                                         # the last 20% of the time
+train, test = df.iloc[:cut], df.iloc[cut:]
+base = ["distance_km", "items", "rain", "hour"]
+full = base + ["weekend", "kitchen_late_rate"]
+
+def score(model, cols):
+    model.fit(train[cols].astype(float), train.late)
+    return average_precision_score(
+        test.late, model.predict_proba(test[cols].astype(float))[:, 1])
+
+simple = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                       LogisticRegression())
+trees = HistGradientBoostingClassifier(learning_rate=0.05, max_iter=150, max_leaf_nodes=15)
+print("guessing         ", round(test.late.mean(), 3))
+print("logistic, base   ", round(score(simple, base), 3))
+print("boosting, base   ", round(score(trees, base), 3))
+print("boosting, full   ", round(score(trees, full), 3))
+print("with the leak    ", round(score(trees, full + ["support_contacted"]), 3))</code></pre></div>
+<p>What it prints, and what to say about each line:</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Step</th><th scope="col">Average precision</th><th scope="col">What you'd say</th></tr></thead><tbody>
+<tr><td>Guessing</td><td data-l="Average precision">0.226</td><td data-l="What you'd say">"This is the late rate, so any model must beat it"</td></tr>
+<tr><td>Logistic regression</td><td data-l="Average precision">0.438</td><td data-l="What you'd say">"Distance and rain already explain a lot"</td></tr>
+<tr><td>Boosting, same columns</td><td data-l="Average precision">0.452</td><td data-l="What you'd say">"A small gain, so the relationships are mostly simple"</td></tr>
+<tr><td>Boosting, plus the kitchen's record</td><td data-l="Average precision">0.504</td><td data-l="What you'd say">"The feature helped more than the model did"</td></tr>
+<tr><td>With <code>support_contacted</code></td><td data-l="Average precision">0.775</td><td data-l="What you'd say">"Too good. Customers contact support <strong>because</strong> the order is late. We don't know it when the order is placed, so it has to go"</td></tr>
+</tbody></table></div>
+<p>Saying that last line before you're asked is worth more than the best score. A second, quieter issue is in <code>kitchen_late_rate</code>: an order placed five minutes ago hasn't been delivered yet, so its outcome isn't known either. In production you'd count only finished orders.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>The interviewer gives you 60 minutes. How long do you spend tuning?</summary><div>Almost none. Defaults with a small learning rate get close to the best result, and an hour of tuning rarely beats one good feature. Say that, spend the time on looking at errors, and describe how you would tune with more time: early stopping, then tree size, then sampling, by time-based validation.</div></details>
+<details><summary>What would you check before this model goes live?</summary><div>That every feature exists at the moment of ordering and is computed the same way as in training. How it does for new restaurants with no history. Whether the probabilities are calibrated, because we'd show a time or a warning based on them. What happens when a value is missing. And how we'll learn the outcome afterwards, so we can see it getting worse.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Do this round on a different public dataset, with a timer, talking aloud. Stop at 60 minutes even if you're not finished.</p></aside>

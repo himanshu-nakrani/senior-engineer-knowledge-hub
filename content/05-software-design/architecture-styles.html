@@ -1,0 +1,33 @@
+title: Architecture styles
+about: Monolith, modules, services and events, and what each costs
+level: Senior
+---
+<p>Five common ways to arrange a system. Most real systems mix two or three of them.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Style</th><th scope="col">How it's built</th><th scope="col">Good</th><th scope="col">Watch out for</th></tr></thead><tbody>
+<tr><td>Layers</td><td data-l="How it's built">Controller, then service, then repository</td><td data-l="Good">Simple and familiar</td><td data-l="Watch out for">Business rules leak into controllers</td></tr>
+<tr><td>Ports and adapters (hexagonal, clean)</td><td data-l="How it's built">The core knows nothing about databases or frameworks. Adapters plug them in</td><td data-l="Good">You can test the core alone</td><td data-l="Watch out for">More interfaces than a small app needs</td></tr>
+<tr><td>Modular monolith</td><td data-l="How it's built">One deployment, with strict borders between modules</td><td data-l="Good">Often the best place to start</td><td data-l="Watch out for">Someone has to guard the borders</td></tr>
+<tr><td>Microservices</td><td data-l="How it's built">Each service is owned by one team and deployed on its own</td><td data-l="Good">Teams don't wait for each other, parts scale separately, a failure stays small</td><td data-l="Watch out for">Network calls, split data, harder debugging, more to operate</td></tr>
+<tr><td>Event-driven</td><td data-l="How it's built">Services publish events such as "order placed", and others react</td><td data-l="Good">Loose coupling</td><td data-l="Watch out for">The flow is hard to follow, so invest in tracing and clear event formats</td></tr>
+</tbody></table></div>
+<p>Move to services when teams or scale really hurt, and cut along business lines.</p>
+<h4>Three ideas that often come with them</h4>
+<ul>
+<li><strong>CQRS</strong> means separate models for writing and reading. For example, write to Postgres and read from a search index shaped for the page.</li>
+<li><strong>Event sourcing:</strong> store every change as an event, and work out the current state by replaying them. You get a perfect history. Changing event formats and running queries gets harder.</li>
+<li><strong>Domain-driven design:</strong> use the same words as the business. "Customer" means one thing to billing and another to support, so each gets its own model, called a bounded context. An aggregate is a group of objects that always change together, in one transaction.</li>
+</ul>
+<h4>Getting out of a monolith: the strangler approach</h4>
+<ol>
+<li><strong>Put a router in front</strong> so any path can be sent to old or new code.</li>
+<li><strong>Choose a first slice</strong> with a clear boundary, real change pressure and low risk. Notifications or search, not payments.</li>
+<li><strong>Separate the data first.</strong> A service that shares the monolith's tables isn't independent. Give the slice its own schema and replace joins with API calls or replicated read models.</li>
+<li><strong>Run both and compare.</strong> Send copies of traffic to the new service, log differences, then shift traffic gradually.</li>
+<li><strong>Delete the old code.</strong> Migrations that skip this leave you running two systems for years.</li>
+</ol>
+<p>Conway's law applies: a system ends up shaped like the teams that build it. If one team owns six services, you have the costs of microservices without the benefit.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>When would you not use microservices?</summary><div>Small team, unclear domain boundaries, early product still changing shape, or no investment yet in <abbr title="continuous integration and continuous delivery">CI/CD</abbr>, observability and on-call. A modular monolith gets most benefits with far less cost, and you can extract services later along proven boundaries.</div></details>
+<details><summary>How do you recognise a distributed monolith?</summary><div>Services have to be deployed together, share a database, or can't handle a request unless five others are up. A one-line feature needs changes in four repositories. You've paid for the network calls and kept the coupling. The fix is usually to merge services that always change together.</div></details>
+<details><summary>Synchronous call or event: how do you choose?</summary><div>If the caller can't continue without the answer (is this card valid?), call synchronously. If others need to know that something happened (order placed), publish an event. Events decouple uptime and teams, but you give up an immediate answer and have to design for delay, duplicates and reordering.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Describe your current system in one of these styles, then argue for and against splitting out one service.</p></aside>

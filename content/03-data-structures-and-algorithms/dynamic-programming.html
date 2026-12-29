@@ -1,0 +1,74 @@
+title: Dynamic programming
+about: A four-step way to find the state and the transition
+level: Core to senior
+---
+<p><strong>Signal:</strong> "number of ways", "minimum / maximum cost", "is it possible", where the answer builds from answers to smaller versions of the same problem (overlapping subproblems).</p>
+<h4>The four-step method</h4>
+<ol><li><strong>State:</strong> what does <code>dp[i]</code> (or <code>dp[i][j]</code>) mean, in one sentence?</li><li><strong>Transition:</strong> how does it come from smaller states?</li><li><strong>Base cases.</strong></li><li><strong>Order:</strong> fill so dependencies are ready; then reduce memory if only the last row is needed.</li></ol>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code># 1D: House robber. dp[i] = best using houses up to i
+def rob(a):
+    prev, cur = 0, 0
+    for x in a: prev, cur = cur, max(cur, prev + x)
+    return cur
+
+# 2D: Longest common subsequence
+def lcs(a, b):
+    dp = [[0]*(len(b)+1) for _ in range(len(a)+1)]
+    for i in range(1, len(a)+1):
+        for j in range(1, len(b)+1):
+            dp[i][j] = dp[i-1][j-1] + 1 if a[i-1] == b[j-1] else max(dp[i-1][j], dp[i][j-1])
+    return dp[-1][-1]
+
+# Top-down: often the easiest to write first
+from functools import lru_cache
+def coin_change(coins, amt):
+    @lru_cache(None)
+    def f(a):
+        if a == 0: return 0
+        if a &lt; 0: return float('inf')
+        return 1 + min(f(a - c) for c in coins)
+    r = f(amt); return -1 if r == float('inf') else r
+
+# Bottom-up: the same idea without recursion, so a large amount can't overflow the stack
+def coin_change_table(coins, amt):
+    dp = [0] + [float('inf')] * amt
+    for a in range(1, amt + 1):
+        dp[a] = min((dp[a - c] + 1 for c in coins if c &lt;= a), default=float('inf'))
+    return -1 if dp[amt] == float('inf') else dp[amt]</code></pre></div>
+<div class="tw"><table><thead><tr><th scope="col">Family</th><th scope="col">Examples</th></tr></thead><tbody>
+<tr><td>Linear</td><td>Climbing stairs, house robber, decode ways, word break, longest increasing subsequence (O(n log n) with patience sorting)</td></tr>
+<tr><td>Grid</td><td>Unique paths, minimum path sum, maximal square, dungeon game</td></tr>
+<tr><td>Two strings</td><td>LCS, edit distance, distinct subsequences, regex / wildcard matching</td></tr>
+<tr><td>Knapsack</td><td>Partition equal subset sum, target sum, coin change I and II</td></tr>
+<tr><td>Interval</td><td>Burst balloons, palindromic substrings, matrix chain</td></tr>
+<tr><td>State machine</td><td>Stock buy/sell with cooldown or fee</td></tr>
+<tr><td>Tree <abbr title="dynamic programming">DP</abbr></td><td>House robber III, max path sum</td></tr>
+<tr><td>Bitmask</td><td>Travelling salesman for n ≤ 16, assign tasks to workers</td></tr>
+</tbody></table></div>
+<h4>Two classics to know cold</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from bisect import bisect_left
+
+def lis(a):                              # longest increasing subsequence, O(n log n)
+    tails = []                           # tails[k] = smallest tail of a run of length k+1
+    for x in a:
+        i = bisect_left(tails, x)
+        if i == len(tails): tails.append(x)
+        else: tails[i] = x
+    return len(tails)
+
+def edit_distance(a, b):                 # one row at a time, O(len(b)) memory
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1,               # delete from a
+                           cur[j - 1] + 1,            # insert into a
+                           prev[j - 1] + (ca != cb))) # match or replace
+        prev = cur
+    return prev[-1]</code></pre></div>
+<h4>Choosing the state</h4>
+<p>Ask: "If I stopped here and handed the rest to someone else, what's the least I'd have to tell them?" That list is the state. For stock trading with a cooldown it's the day and which of three modes you're in: holding, just sold, or free to buy. For the travelling salesman it's the set of visited cities and the current one. If the answer includes the whole history, look for a summary of it.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>What's the complexity of a DP, in general?</summary><div>Number of distinct states × work per state. Edit distance has n × m states with constant work. Coin change has <em>amount</em> states with one step per coin. This also tells you whether an approach fits the limits before you write any code.</div></details>
+<details><summary>Coin change: why doesn't greedy work?</summary><div>With coins 1, 3 and 4 and amount 6, taking the largest first gives 4 + 1 + 1, three coins, but 3 + 3 uses two. Greedy happens to work for most real currencies, which is why it feels right.</div></details>
+</div><aside class="note pit"><p class="lab">Common mistake</p><p>Jumping to tables. Write the recursion with memoisation first, prove it works, then convert to bottom-up if asked.</p></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Take edit distance through the four steps on paper, then code it top-down and bottom-up. "horse" to "ros" should give 3.</p></aside>

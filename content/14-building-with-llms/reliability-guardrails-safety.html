@@ -1,0 +1,24 @@
+title: Reliability, guardrails and safety
+about: Layers, from cheap rules to a person
+level: AI
+asked: Guardrails came up in 8 of 59 AI interview reports
+---
+<ul>
+<li><strong>Hallucination controls:</strong> ground answers in retrieved sources with citations, allow and reward "I don't know", verify claims against sources (a second check call), use lower temperature for factual tasks.</li>
+<li><strong>Input guardrails:</strong> topic and abuse classifiers, prompt-injection detection, <abbr title="personally identifiable information">PII</abbr> detection and redaction before logging or sending to third parties.</li>
+<li><strong>Output guardrails:</strong> schema validation, policy and toxicity checks, blocking disallowed links or actions, checking that cited sources exist.</li>
+<li><strong>Fallbacks:</strong> if the model times out or fails validation, return a safe default, a simpler path (search results), or a human.</li>
+<li><strong>Measure guardrails both ways:</strong> how often they catch bad outputs and how often they block good ones. Over-blocking hurts users too.</li>
+<li><strong>Fairness:</strong> test across user groups and languages; Indian products need Hindi, Hinglish and regional language checks.</li>
+<li><strong>Regulated domains</strong> (health, finance, legal): keep a human in the loop, keep audit logs, and avoid presenting outputs as professional advice.</li>
+</ul>
+<h4>Layers, from cheapest to strongest</h4>
+<ol>
+<li><strong>Code rules:</strong> allowed recipients, maximum amounts, valid IDs. They can't be talked out of it.</li>
+<li><strong>Small classifiers</strong> for abuse, personal data and off-topic requests. Milliseconds.</li>
+<li><strong>A second model</strong> that checks the draft against the sources or the policy. Slower; use it for risky answers.</li>
+<li><strong>A person,</strong> for actions that are expensive or can't be undone.</li>
+</ol>
+<p>Whenever a rule can be written as code, write it as code. "Never refund more than ₹5,000" belongs in the refund function, not in the prompt.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Your guardrail blocks 2% of good requests and catches 90% of bad ones. Is that acceptable?</summary><div>It depends on how common bad requests are. If 1 in 1,000 is bad, then out of 100,000 requests you block 90 bad ones and about 2,000 good ones. Most blocked users did nothing wrong. Raise the threshold, use the first check only to send cases to a better one, or give a softer response than a refusal.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write 10 inputs that should be blocked and 10 harmless ones that look similar, then measure how often your guardrail gets each group right.</p></aside>

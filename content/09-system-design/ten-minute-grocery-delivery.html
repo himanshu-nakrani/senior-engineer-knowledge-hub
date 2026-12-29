@@ -1,0 +1,32 @@
+title: Ten-minute grocery delivery
+about: Stock you can trust, and time you can't waste
+level: Senior
+---
+<p><strong>Requirements:</strong> customers see what's in stock nearby, order, and get it in about ten minutes from one of 1,000 small warehouses. 2 million orders a day.</p>
+<p><strong>Estimates:</strong> 2 million a day is 23 orders a second, perhaps 150 on a festival evening. That's small. Browsing is a hundred times more. So this isn't a throughput problem. It's about <strong>stock being right</strong> and <strong>time being short</strong>.</p>
+<h4>Stock: the promise you must keep</h4>
+<p>Each warehouse is separate, so split the data by warehouse and no order ever touches two parts. Keep two numbers for each item: on the shelf, and reserved.</p>
+<div class="code"><div><span>SQL</span></div><pre data-lang="sql" tabindex="0"><code>UPDATE stock
+SET    reserved = reserved + 2
+WHERE  store_id = 41 AND sku = 'MILK-1L'
+  AND  on_shelf - reserved &gt;= 2;        -- 0 rows changed means sold out</code></pre></div>
+<ul>
+<li>Reserve when payment starts, not when an item goes into the basket. Release it after a few minutes if payment fails.</li>
+<li>Browsing reads a cached copy that may be some seconds old. Checkout checks the real number.</li>
+<li><strong>The system is always slightly wrong</strong>, because milk leaks and people miscount. If a picker can't find an item, set it to zero at once, offer a replacement, and learn how unreliable that item's count is.</li>
+</ul>
+<h4>The ten minutes</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">What the system does</th></tr></thead><tbody>
+<tr><td>Payment and confirmation</td><td data-l="Time">20 s</td><td data-l="What the system does">Everything that isn't needed yet goes to a queue</td></tr>
+<tr><td>Picking and packing</td><td data-l="Time">2–3 min</td><td data-l="What the system does">Lists items in walking order; combines nearby orders</td></tr>
+<tr><td>Rider</td><td data-l="Time">0–2 min</td><td data-l="What the system does">Starts looking <em>before</em> packing ends, using a predicted finish time</td></tr>
+<tr><td>Riding</td><td data-l="Time">5 min</td><td data-l="What the system does">Only offers the app where this is possible</td></tr>
+</tbody></table></div>
+<p>The order is a <a href="#distributed-transactions-sagas">state machine</a> with a time limit for each state. If picking takes longer than four minutes, somebody is told before the customer notices.</p>
+<h4>When it rains</h4>
+<p>Orders double and riders halve. Don't take orders you can't deliver: show a longer time, shrink the area, then pause the warehouse. Each is a setting that follows the length of the queue, and the longer time must be shown <em>before</em> the customer pays.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Two customers want the last packet of milk. Who gets it?</summary><div>The one whose update runs first. The condition and the change are one statement, so the database lets only one succeed, and the other sees "sold out" before paying. Never read the number, decide in code and write it back, because both would read 1.</div></details>
+<details><summary>The payment succeeded, and then the reservation had expired and the item was gone. What now?</summary><div>Try to reserve again, quietly. If that fails, offer a replacement or refund that item immediately and automatically, and send the rest. Then fix the cause: extend the reservation while a payment is in progress, and tie the payment's own time limit to be shorter than the reservation.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>List every state an order can be in, who can change it, and what happens when the time limit for that state runs out.</p></aside>

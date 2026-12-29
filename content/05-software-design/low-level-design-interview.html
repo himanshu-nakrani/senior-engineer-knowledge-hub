@@ -1,0 +1,126 @@
+title: The low-level design interview
+about: A method for the 60-minute round, with a worked example
+level: Core to senior
+asked: Low-level design came up in 3 of 59 AI interview reports
+---
+<h4>Method (45–60 minutes)</h4>
+<ol><li><strong>Requirements:</strong> list use cases and what's out of scope. Ask about scale only if it changes the design.</li><li><strong>Entities:</strong> nouns become classes; verbs become methods.</li><li><strong>Relationships:</strong> has-a, is-a, one-to-many.</li><li><strong>Class diagram:</strong> fields and key methods, interfaces where behaviour varies.</li><li><strong>Code the core flows</strong> with clean interfaces.</li><li><strong>Extensions:</strong> concurrency, new types, persistence.</li></ol>
+<h4>Worked example: parking lot</h4>
+<p><strong>Requirements:</strong> multiple floors; spot sizes small, medium, large; vehicles bike, car, truck; issue a ticket on entry; compute fee on exit by hourly rate; show free spots per floor.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from enum import Enum
+from dataclasses import dataclass, field
+from datetime import datetime
+import threading, uuid, math
+
+class Size(Enum): SMALL=1; MEDIUM=2; LARGE=3
+
+@dataclass
+class Vehicle:
+    plate: str
+    size: Size
+
+@dataclass
+class Spot:
+    id: str
+    size: Size
+    vehicle: Vehicle | None = None
+    def fits(self, v): return self.vehicle is None and self.size.value &gt;= v.size.value
+
+@dataclass
+class Ticket:
+    id: str
+    spot: Spot
+    vehicle: Vehicle
+    entered: datetime
+
+class PricingStrategy:
+    def fee(self, t: Ticket, now: datetime) -&gt; int: ...
+
+class HourlyPricing(PricingStrategy):
+    RATE = {Size.SMALL: 20, Size.MEDIUM: 40, Size.LARGE: 80}   # rupees per hour
+    def fee(self, t, now):
+        hours = max(1, math.ceil((now - t.entered).total_seconds() / 3600))
+        return hours * self.RATE[t.vehicle.size]
+
+class ParkingLot:
+    def __init__(self, floors: list[list[Spot]], pricing: PricingStrategy):
+        self.floors, self.pricing = floors, pricing
+        self.tickets: dict[str, Ticket] = {}
+        self.lock = threading.Lock()  # two cars can't take one spot
+
+    def enter(self, v: Vehicle) -&gt; Ticket:
+        with self.lock:
+            for floor in self.floors:
+                for s in sorted(floor, key=lambda s: s.size.value):  # smallest fitting spot
+                    if s.fits(v):
+                        s.vehicle = v
+                        t = Ticket(str(uuid.uuid4()), s, v, datetime.now())
+                        self.tickets[t.id] = t
+                        return t
+        raise RuntimeError("lot full")
+
+    def free_spots(self):             # for the sign at the entrance of each floor
+        with self.lock:
+            return [sum(s.vehicle is None for s in floor) for floor in self.floors]
+
+    def exit(self, ticket_id: str) -&gt; int:
+        with self.lock:
+            t = self.tickets.pop(ticket_id)
+            t.spot.vehicle = None
+        return self.pricing.fee(t, datetime.now())</code></pre></div>
+<p><strong>Talking points</strong></p>
+<ul>
+<li>Pricing is a strategy, so weekend rates are a new class and nothing else changes.</li>
+<li>The lock stops two cars getting one spot. In a very busy lot, use one lock per floor.</li>
+<li>Searching every spot is slow. A heap of free spots for each size finds the best one in O(log n).</li>
+<li>To survive a restart, store tickets in a database, with a unique constraint on the spot of an active ticket.</li>
+</ul>
+<h4>Practise these LLD problems</h4>
+<ul>
+<li><strong>Things with states:</strong> elevator, vending machine, ATM</li>
+<li><strong>Games:</strong> tic-tac-toe, snake and ladder, chess</li>
+<li><strong>Bookings and sharing:</strong> library, cinema seats (BookMyShow), shared expenses (Splitwise)</li>
+<li><strong>Building blocks:</strong> rate limiter, <abbr title="least recently used">LRU</abbr> cache, logger with levels, key-value store with expiry, publish-subscribe queue, in-memory file system</li>
+</ul>
+<h4>Second example: Splitwise in one page</h4>
+<p><strong>Key insight:</strong> store who owes what as one net balance per person. Settling up is then a matching problem between people who are owed and people who owe.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+import heapq
+
+class Split:                                   # strategy: how one expense is divided
+    def shares(self, paise, people): ...
+
+class Equal(Split):
+    def shares(self, paise, people):
+        base, extra = divmod(paise, len(people))
+        return {p: base + (i &lt; extra) for i, p in enumerate(people)}  # nobody loses a paisa
+
+class Percent(Split):
+    def __init__(self, pct): self.pct = pct
+    def shares(self, paise, people):
+        assert sum(self.pct.values()) == 100
+        out = {p: paise * self.pct[p] // 100 for p in people}
+        out[people[0]] += paise - sum(out.values())  # rounding goes to one person
+        return out
+
+class Group:
+    def __init__(self): self.balance = defaultdict(int)  # above zero: is owed money
+    def add(self, payer, paise, people, split):
+        for person, share in split.shares(paise, people).items():
+            self.balance[person] -= share
+        self.balance[payer] += paise
+
+    def settle(self):  # few payments, greedily
+        owed = [(-b, p) for p, b in self.balance.items() if b &gt; 0]     # max-heaps
+        owes = [(b, p) for p, b in self.balance.items() if b &lt; 0]
+        heapq.heapify(owed); heapq.heapify(owes)
+        out = []
+        while owed and owes:
+            c, creditor = heapq.heappop(owed); d, debtor = heapq.heappop(owes)
+            pay = min(-c, -d); out.append((debtor, creditor, pay))
+            if -c &gt; pay: heapq.heappush(owed, (c + pay, creditor))
+            if -d &gt; pay: heapq.heappush(owes, (d + pay, debtor))
+        return out</code></pre></div>
+<p><strong>Say this out loud:</strong> money is an integer number of paise; shares always add up to the total; balances across a group always sum to zero, which makes a good test. The greedy settlement needs at most n − 1 payments. Finding the true minimum is NP-hard, so nobody expects it.</p><h4>Interview question</h4><div class="qa">
+<details><summary>How do you show concurrency awareness in an LLD round without overdoing it?</summary><div>Name the one or two operations where a race would cost something: the same spot, seat or balance updated twice. Protect exactly those with a lock or a conditional update, explain the scope, and mention what replaces the lock when there are several servers (a database constraint). Making every method synchronized suggests you don't know where the danger is.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Close this page and design Splitwise from memory in 60 minutes: users, groups, expenses split equally, exactly or by percentage, and a "simplify debts" function.</p></aside>

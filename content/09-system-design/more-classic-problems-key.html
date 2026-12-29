@@ -1,0 +1,20 @@
+title: More classic problems, one insight each
+about: Eleven without a full lesson, and the idea that decides each
+level: Senior
+---
+<p>These come up less often and have no lesson of their own. For each one there's a single idea that decides the design. Find that first in the interview, and the rest follows.</p>
+<div class="tw"><table><thead><tr><th scope="col">Problem</th><th scope="col">The part that matters</th></tr></thead><tbody>
+<tr><td>Nearby places, like Yelp</td><td>Places hardly ever move, so this is about reading. Index them by map cell (geohash or quadtree), read the cell and its neighbours, and cache busy areas</td></tr>
+<tr><td>Routes on a map</td><td>Too many roads to search each time. Cut the country into tiles and prepare the fast roads between them, so a query searches a small graph. Add live traffic on top</td></tr>
+<tr><td>Object storage, like S3</td><td>Keep names and content apart. Split content into pieces plus a few spare "parity" pieces. Losing some disks is then harmless, at about 1.5 times the space instead of 3</td></tr>
+<tr><td>Email service</td><td>Accept mail quickly, then check for spam and sort it from a queue. One mailbox is one partition, with its own search index</td></tr>
+<tr><td>Hotel booking</td><td>Sell a room type for a night, not room 214. A stay reserves every night in one transaction, with a rule that the count can't go below zero</td></tr>
+<tr><td>Online judge, like LeetCode</td><td>You run code from strangers. Use a sandbox without a network, limits on time and memory, and a queue so that a contest doesn't slow everyone down</td></tr>
+<tr><td>Live comments on a video</td><td>Few writers, millions of readers. Each edge server subscribes once per video and passes comments on. In busy rooms, show a sample</td></tr>
+<tr><td>Stock exchange</td><td>For each stock, one thread matches orders one after another, in memory. Every order is written to a log first, so a second machine can replay the log and take over</td></tr>
+<tr><td>Feature flags</td><td>Each app server keeps a copy of the rules and decides by itself. A check then costs nothing and still works when the flag service is down</td></tr>
+<tr><td>One sign-in for many apps</td><td>One service signs people in and gives out short-lived tokens. The hard question is signing out everywhere at once</td></tr>
+<tr><td>Build system (CI)</td><td>A build is a graph of steps. Save the state of each step, run each in a clean container, and skip a step when a hash of its inputs hasn't changed</td></tr>
+</tbody></table></div>
+<p>The ones asked most often have full lessons: <a href="#rate-limiting">rate limiter</a>, <a href="#queues-kafka-event-driven">message queue</a>, <a href="#distributed-key-value-store">key-value store</a> and the worked designs that follow. A leaderboard is worked through in <a href="#design-interview-minute-by">a design interview, minute by minute</a>.</p>
+<aside class="note try"><p class="lab">Check yourself</p><p>Pick three rows you have never designed. Give each one 35 minutes, then compare your key insight with the one in the table.</p></aside>

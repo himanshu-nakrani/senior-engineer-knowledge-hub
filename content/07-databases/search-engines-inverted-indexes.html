@@ -1,0 +1,44 @@
+title: Search engines and inverted indexes
+about: How text search ranks, and how to keep it in step
+level: Senior
+---
+<p>A <code>LIKE '%phone%'</code> query reads every row and can't rank results. A search engine flips the data around: for each word, it stores the list of documents that contain it.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import math
+from collections import Counter, defaultdict
+
+class Search:                                          # a working BM25 search engine
+    def __init__(self, docs, k1=1.2, b=0.75):
+        self.k1, self.b, self.post, self.len = k1, b, defaultdict(dict), {}
+        for id, text in docs.items():
+            words = text.lower().split(); self.len[id] = len(words)
+            for w, n in Counter(words).items(): self.post[w][id] = n  # the inverted index
+        self.avg = sum(self.len.values()) / len(docs)
+    def query(self, q, k=5):
+        score, N = Counter(), len(self.len)
+        for w in q.lower().split():
+            hits = self.post.get(w, {})
+            # rare words count more
+            idf = math.log(1 + (N - len(hits) + 0.5) / (len(hits) + 0.5))
+            for id, tf in hits.items():
+                norm = self.k1 * (1 - self.b + self.b * self.len[id] / self.avg)
+                # repeats count less and less
+                score[id] += idf * tf * (self.k1 + 1) / (tf + norm)
+        return score.most_common(k)</code></pre></div>
+<h4>From text to terms</h4>
+<p>Before indexing, text goes through an <strong>analyser</strong>: split into words, lower-case, remove accents, reduce to stems ("running" → "run"), add synonyms. The query must go through a matching analyser. When search "doesn't find" an obvious document, comparing the terms on both sides nearly always shows why.</p>
+<h4>How Elasticsearch and OpenSearch scale it</h4>
+<ul>
+<li>An index is split into <strong>shards</strong>, each a complete Lucene index, with replicas for safety and read capacity.</li>
+<li>A query goes to one copy of every shard; each returns its best matches; a coordinating node merges them. So a query is as slow as its slowest shard.</li>
+<li>Shards are made of <strong>immutable segments</strong>. New documents become searchable after a refresh (one second by default), and segments are merged in the background, much like an <abbr title="log-structured merge">LSM</abbr> tree.</li>
+<li>Deep paging is expensive: page 1,000 makes every shard sort 10,000 results. Use <code>search_after</code>, which works like keyset pagination.</li>
+</ul>
+<h4>Keeping it in step with your database</h4>
+<p>Treat the search index as a copy you can rebuild. Feed it from an outbox or change data capture, not from a second write in your request handler. To change the mapping, build a new index beside the old one, then switch an alias from one to the other.</p>
+<h4>Making results good</h4>
+<p>Collect real queries and mark which results are right (or use clicks, carefully). Measure <abbr title="normalised discounted cumulative gain: a score for ranked lists">NDCG</abbr>@10. Then try, in order: fix the analyser, boost title matches, add synonyms from queries with no results, mix in popularity and freshness, add vector search for paraphrases, and finally a trained ranker.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Do you need Elasticsearch, or is Postgres full-text search enough?</summary><div>Postgres handles a few million documents with stemming, basic ranking and typo tolerance (<code>pg_trgm</code>), and you avoid running and syncing another system. Move when you need relevance tuning, facets over large sets, many languages, or search traffic that competes with transactions.</div></details>
+<details><summary>Users complain that searching "iphone 15 cover" shows iPhones first. What do you do?</summary><div>The title match on "iphone 15" is swamping "cover". Look at the score breakdown, require all terms to match (or most of them), and classify the query so "cover" selects the accessories category. Add the query to a test set, so a later ranking change can't quietly bring it back.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Index 1,000 product titles with the class above, write 20 queries with the results you'd expect, and report how many expected results land in the top 5.</p></aside>

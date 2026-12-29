@@ -1,0 +1,76 @@
+title: Concurrency: races, locks, deadlocks and async
+about: Sharing state between threads safely, and when async is the better choice
+level: Core to senior
+---
+<h4>The idea</h4>
+<p>A <strong>race condition</strong> happens when the result depends on the timing of threads. <code>count += 1</code> is really read, add, write. Two threads can both read 5 and both write 6.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import threading
+count = 0
+lock = threading.Lock()
+
+def inc():
+    global count
+    for _ in range(100_000):
+        with lock:          # without this, two threads can overwrite each other's update
+            count += 1</code></pre></div>
+<ul>
+<li><strong>Mutex:</strong> one holder at a time. <strong>Read-write lock:</strong> many readers or one writer. <strong>Semaphore:</strong> up to N holders (good for limiting concurrent calls to a service).</li>
+<li><strong>Condition variable:</strong> lets a thread sleep until something changes (a queue becomes non-empty). Always wait in a <code>while</code> loop because of spurious wake-ups.</li>
+<li><strong>Atomics and CAS:</strong> compare-and-swap updates a value only if it still equals what you read. It's the base of lock-free structures and optimistic concurrency.</li>
+</ul>
+<h4>Deadlock</h4>
+<p>Four conditions must all hold: mutual exclusion, hold and wait, no pre-emption, circular wait. Break any one. The practical fix is a <strong>global lock order</strong>: always take lock A before lock B. Others: timeouts with <code>tryLock</code>, or holding only one lock at a time.</p>
+<h4>A bounded blocking queue (classic interview task)</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import threading
+from collections import deque
+
+class BoundedQueue:
+    def __init__(self, cap):
+        self.q, self.cap = deque(), cap
+        self.lock = threading.Lock()
+        self.not_full = threading.Condition(self.lock)
+        self.not_empty = threading.Condition(self.lock)
+
+    def put(self, x):
+        with self.not_full:
+            while len(self.q) &gt;= self.cap:
+                self.not_full.wait()
+            self.q.append(x)
+            self.not_empty.notify()
+
+    def get(self):
+        with self.not_empty:
+            while not self.q:
+                self.not_empty.wait()
+            x = self.q.popleft()
+            self.not_full.notify()
+            return x</code></pre></div>
+<h4>Threads vs async</h4>
+<p><strong>Async (event loop)</strong> runs many tasks on one thread, switching only at <code>await</code> points. It's ideal for thousands of concurrent network calls, like fanning out to LLM APIs. It's bad for CPU-heavy work, because one slow function blocks everything. <strong>Thread pools</strong> handle blocking libraries and some CPU work. <strong>Processes</strong> give true parallel CPU in Python.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import asyncio
+sem = asyncio.Semaphore(10)          # at most 10 calls in flight
+
+async def call(i):
+    async with sem:
+        await asyncio.sleep(0.1)     # stand-in for an HTTP or LLM call
+        return i
+
+async def main():
+    results = await asyncio.gather(*(call(i) for i in range(100)))
+    print(len(results))              # 100, after about one second
+
+asyncio.run(main())</code></pre></div>
+<h4>Memory models: why "it worked on my laptop" isn't proof</h4>
+<p>Compilers and CPUs reorder reads and writes when a single thread can't tell the difference. Another thread can. So a thread may see <code>ready = true</code> before it sees the data that was written first. The guarantee you need is called <strong>happens-before</strong>.</p>
+<p>Three things give it to you: releasing a lock that the other thread then takes, writing a <code>volatile</code> or atomic variable that it then reads, and starting or joining a thread. Everything done before that point is visible after it. Two threads that touch the same data with no such link, where at least one writes, have a data race. In C, C++ or Go, the result can then be anything.</p>
+<h4>How big should a thread pool be?</h4>
+<p>For CPU work, about one thread per core. For work that mostly waits, use <strong>Little's law</strong>: items in flight = arrival rate × time each one takes. If you handle 200 requests a second and each holds a thread for 50 ms, you need 200 × 0.05 = 10 threads on average, and perhaps 20 to absorb bursts. The same sum sizes database connection pools, and it usually gives a much smaller number than people expect.</p><h4>Interview questions</h4>
+<div class="qa">
+<details><summary>What's the difference between concurrency and parallelism?</summary><div>Concurrency is dealing with many things at once (structure); parallelism is doing many things at the same instant (execution on several cores). An event loop on one core is concurrent but not parallel.</div></details>
+<details><summary>How would you make a counter that many threads update very often?</summary><div>An atomic integer for moderate load. Under heavy contention, use per-thread (striped) counters that are summed on read, like Java's LongAdder, and pad them to avoid false sharing.</div></details>
+<details><summary>What is a livelock?</summary><div>Threads keep reacting to each other and changing state but make no progress, like two people stepping aside in a corridor in the same direction. Random back-off fixes it.</div></details>
+<details><summary>You doubled the connection pool and the database got slower. Why?</summary><div>The database can only run about as many queries at once as it has cores and disk capacity. Extra connections don't add capacity; they add context switches, lock contention and memory use. A smaller pool with a short queue in the app often gives higher throughput and steadier latency.</div></details>
+<details><summary>When would you use a read-write lock, and when does it make things worse?</summary><div>When reads are frequent, fairly long, and far outnumber writes. If the critical section is tiny, the bookkeeping costs more than a plain mutex. Depending on the implementation, a steady stream of readers can also starve writers. An immutable snapshot swapped with one atomic write is often simpler and faster.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Calling a blocking function inside async code.</li><li>Checking a condition with <code>if</code> instead of <code>while</code>.</li><li>Holding a lock while making a network call.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Implement the dining philosophers problem, make it deadlock, then fix it with lock ordering.</p></aside>

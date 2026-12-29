@@ -1,0 +1,163 @@
+title: Coding tasks from AI interviews
+about: Five solved with working code, and nine more to try
+level: AI
+asked: Practical coding came up in 27 of 59 AI interview reports
+---
+<p>Practical rounds start with a small, clear problem and then add conditions. These five are typical of what candidates reported in 2026. Try each one for 25 minutes before you read the code. The part to practise is the follow-ups.</p>
+<h4>1. Merge overlapping passages and keep the sources</h4>
+<p>Retrieval returns pieces of one document that overlap. Join them into longer passages without repeating text, and remember which chunks each part came from.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def merge_chunks(chunks):
+    """chunks: (start, end, text, chunk_id) from one document, in order of start.
+    text is doc[start:end]. Yields longer passages and the chunks behind each part."""
+    cur = None
+    for start, end, text, cid in chunks:
+        if cur and start &lt;= cur["end"]:                      # overlaps or touches
+            if end &gt; cur["end"]:
+                cur["text"] += text[cur["end"] - start:]     # add only the new part
+                cur["end"] = end
+            cur["sources"].append((start, end, cid))
+        else:
+            if cur:
+                yield cur
+            cur = {"start": start, "end": end, "text": text, "sources": [(start, end, cid)]}
+    if cur:
+        yield cur</code></pre></div>
+<p>Because it handles one chunk at a time, the same function works on a stream. </p>
+<ul>
+<li><strong>Several documents?</strong> One merge for each.</li>
+<li><strong>Chunks out of order?</strong> Hold a small heap, and release a passage once nothing earlier can arrive.</li>
+<li><strong>The exact source of one sentence?</strong> The ranges in <code>sources</code> answer that.</li>
+</ul>
+<h4>2. A key-value store that remembers every version</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from bisect import bisect_right
+
+class VersionedStore:
+    _GONE = object()                                  # marks a delete
+
+    def __init__(self):
+        self.version = 0
+        self._log = {}                                # key -&gt; (versions, values)
+
+    def put(self, key, value):
+        self.version += 1
+        versions, values = self._log.setdefault(key, ([], []))
+        versions.append(self.version)                 # always increasing, so sorted
+        values.append(value)
+        return self.version
+
+    def delete(self, key):
+        return self.put(key, self._GONE)
+
+    def get(self, key, at=None):
+        """The value as it was at version `at`, or now."""
+        versions, values = self._log.get(key, ((), ()))
+        i = bisect_right(versions, self.version if at is None else at) - 1
+        if i &lt; 0 or values[i] is self._GONE:
+            raise KeyError(key)
+        return values[i]</code></pre></div>
+<p>Writes are O(1) and reads O(log v), where v is the number of versions of that key. </p>
+<ul>
+<li><strong>A consistent snapshot?</strong> Remember one version number and read everything at it.</li>
+<li><strong>Clearing old versions?</strong> Keep the newest one that each live snapshot can still see.</li>
+<li><strong>Several writers at once?</strong> Put a lock around the counter and the append.</li>
+</ul>
+<p>It's the idea behind <a href="#transactions-isolation-locking">MVCC</a> in databases.</p>
+<h4>3. A chat client for several providers, with a budget</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import defaultdict
+from dataclasses import dataclass
+from typing import Protocol
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    tokens_in: int
+    tokens_out: int
+
+class ProviderDown(Exception): ...
+class OverBudget(Exception): ...
+
+class Provider(Protocol):                             # one small class per vendor
+    name: str
+    price_in: float                                   # per million tokens
+    price_out: float
+    def complete(self, messages: list[dict]) -&gt; Reply: ...
+
+class Chat:
+    def __init__(self, providers: list[Provider], budget: float):
+        self.providers = {p.name: p for p in providers}
+        self.budget, self.spent = budget, 0.0
+        self.usage = defaultdict(lambda: [0, 0])      # name -&gt; [tokens in, tokens out]
+        self.messages: list[dict] = []
+
+    def ask(self, text: str, use: str | None = None) -&gt; str:
+        if self.spent &gt;= self.budget:
+            raise OverBudget(f"spent {self.spent:.4f} of {self.budget}")
+        turn = self.messages + [{"role": "user", "content": text}]
+        # chosen one first
+        order = sorted(self.providers.values(), key=lambda p: p.name != use)
+        for p in order:
+            try:
+                r = p.complete(turn)
+            except ProviderDown:
+                continue
+            self.usage[p.name][0] += r.tokens_in
+            self.usage[p.name][1] += r.tokens_out
+            self.spent += (r.tokens_in * p.price_in + r.tokens_out * p.price_out) / 1e6
+            # save only on success
+            self.messages = turn + [{"role": "assistant", "content": r.text}]
+            return r.text
+        raise ProviderDown("every provider failed")</code></pre></div>
+<p>Each vendor is a strategy with the same method, so adding one doesn't touch <code>Chat</code>. The conversation is saved only after a reply arrives; otherwise a failed call would leave two user messages in a row. <strong>Follow-ups:</strong> streaming, retries with backoff before moving on, and checking the budget before the call from an estimate instead of after it.</p>
+<h4>4. Retrieval and its score, from scratch</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+def top_k(query, docs, k):
+    docs = docs / np.linalg.norm(docs, axis=1, keepdims=True)
+    scores = docs @ (query / np.linalg.norm(query))
+    k = min(k, len(scores))
+    best = np.argpartition(-scores, k - 1)[:k]        # O(n), but in no order
+    return best[np.argsort(-scores[best])]            # sort only the k winners
+
+def evaluate(queries, docs, relevant, k=10):
+    """relevant[i]: the set of document rows that answer query i."""
+    recall, rr = [], []
+    for q, want in zip(queries, relevant):
+        got = top_k(q, docs, k).tolist()
+        recall.append(len(want &amp; set(got)) / len(want))
+        rr.append(next((1 / (i + 1) for i, d in enumerate(got) if d in want), 0.0))
+    return {"recall@k": float(np.mean(recall)),
+            "hit rate": float(np.mean([r &gt; 0 for r in recall])),
+            "MRR": float(np.mean(rr))}</code></pre></div>
+<p>Three numbers for three questions. Recall@k: how much of what's relevant did we find? Hit rate: did we find anything useful? <abbr title="mean reciprocal rank">MRR</abbr>: how high was the first good one? <strong>Follow-up:</strong> "Recall is 0.95 and answers are still poor." The passages arrive, so look at their order, conflicting documents, and the prompt.</p>
+<h4>5. Fit the best passages into a token budget</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def pack_context(passages, budget, count, per_doc=3):
+    """passages: best first, each with doc_id, date and text. Returns what fits."""
+    chosen, used, seen, by_doc = [], 0, set(), {}
+    for p in passages:
+        key = " ".join(p["text"].split()).lower()
+        cost = count(p["text"]) + 20  # 20 for the wrapper around each one
+        if key in seen or by_doc.get(p["doc_id"], 0) &gt;= per_doc or used + cost &gt; budget:
+            continue                  # a shorter one further down may still fit
+        seen.add(key)
+        by_doc[p["doc_id"]] = by_doc.get(p["doc_id"], 0) + 1
+        chosen.append(p)
+        used += cost
+    return chosen, used</code></pre></div>
+<p>It drops exact repeats, stops one document filling the whole space, and skips a passage that's too long rather than giving up. <strong>Follow-ups:</strong> near-duplicates (compare embeddings or shingles), and passages that disagree. For those, keep both with their dates and tell the model to say so and prefer the newer one. Don't silently choose.</p>
+<h4>Nine more to practise</h4>
+<p>Practical coding came up in as many interview reports as <abbr title="data structures and algorithms">DSA</abbr>, and it's one of the rounds where people were turned down. Give each of these 45 minutes, from an empty file, with tests. Start with the first level only.</p>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Build</th><th scope="col">First level</th><th scope="col">Then it gets harder</th></tr></thead><tbody>
+<tr><td>Rate limiter</td><td data-l="First level">Allow n calls a minute for each user</td><td data-l="Then it gets harder">Different limits per plan, a sliding window, two servers that share the count</td></tr>
+<tr><td>Log reader</td><td data-l="First level">Read lines and count errors per hour</td><td data-l="Then it gets harder">Broken lines, a file bigger than memory, a stream that never ends</td></tr>
+<tr><td>Streamed reply</td><td data-l="First level">Print a model's answer as it arrives</td><td data-l="Then it gets harder">Tool calls that arrive in pieces, a connection that drops halfway</td></tr>
+<tr><td>Document splitter</td><td data-l="First level">Cut Markdown at headings, at most n tokens each</td><td data-l="Then it gets harder">Tables stay whole, some overlap, exact positions in the original</td></tr>
+<tr><td>Eval runner</td><td data-l="First level">Ask 50 questions and score the answers</td><td data-l="Then it gets harder">Several at once with a limit, retries, a comparison of two versions that lists what changed</td></tr>
+<tr><td>Tool runner</td><td data-l="First level">Call the right function from a name and JSON arguments</td><td data-l="Then it gets harder">Check the arguments, set a time limit, ask before a risky one</td></tr>
+<tr><td>Small crawler</td><td data-l="First level">Follow links on one site to a depth of two</td><td data-l="Then it gets harder">Several at once, each page only once, a pause between requests, a clean stop</td></tr>
+<tr><td>Answer cache</td><td data-l="First level">Return a stored answer for a similar question</td><td data-l="Then it gets harder">A limit on size and age, no sharing between users, a count of wrong matches</td></tr>
+<tr><td>Bug in a repository you don't know</td><td data-l="First level">Make one failing test pass</td><td data-l="Then it gets harder">Explain the cause, add the test that was missing, keep the change small</td></tr>
+</tbody></table></div>
+<h4>Interview question</h4><div class="qa">
+<details><summary>In a practical round, when do you write tests?</summary><div>From the start, in small amounts. Write one call with the expected answer before the function, and run it as soon as the function exists. Add a case each time a new condition arrives. It takes about a minute each time, it catches the off-by-one errors that otherwise cost you ten, and it gives the interviewer the evidence they're looking for.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Do one of these from an empty file, without notes, in 25 minutes. It must run and have three tests.</p></aside>

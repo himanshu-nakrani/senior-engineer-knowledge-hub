@@ -1,0 +1,69 @@
+title: Trees and boosting from the inside
+about: How splits are chosen, and what XGBoost adds
+level: AI
+---
+<p>Gradient boosting is still the first choice for tables, and interviewers for ML roles go well past "it combines trees". Here's how it works, small enough to write yourself.</p>
+<h4>How a tree chooses a split</h4>
+<p>Sort a feature. Try every boundary between two values. Keep the one after which the two sides are most uniform inside. For regression, "uniform" means low squared error. For classification it's low <strong>Gini</strong>, the chance that two random items in the group have different labels, or low <strong>entropy</strong>. They nearly always choose the same split.</p>
+<p>A small example: 10 items, 5 of each class, has a Gini of 0.5. Split into 4 + 0 and 1 + 5: the left is pure, 0. The right is 1 − (1/6)² − (5/6)² = 0.278. The weighted result is 0.6 × 0.278 = 0.167, so the split gains 0.333.</p>
+<h4>Boosting is a loop of small corrections</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+def best_split(X, r, min_leaf):
+    """The feature and threshold that remove the most squared error."""
+    n, best = len(r), (1e-12, None, None)
+    for j in range(X.shape[1]):
+        order = np.argsort(X[:, j], kind="stable")
+        x, left = X[order, j], r[order].cumsum()[:-1]     # running sum on the left side
+        nl = np.arange(1, n)
+        gain = left**2 / nl + (r.sum() - left)**2 / (n - nl) - r.sum()**2 / n
+        gain[(x[1:] == x[:-1]) | (nl &lt; min_leaf) | (n - nl &lt; min_leaf)] = -np.inf
+        i = gain.argmax()
+        if gain[i] &gt; best[0]:
+            best = gain[i], j, (x[i] + x[i + 1]) / 2
+    return best
+
+def grow(X, r, depth, min_leaf=20):
+    _, j, t = (best_split(X, r, min_leaf) if depth and len(r) &gt;= 2 * min_leaf
+               else (0, None, None))
+    if j is None:
+        return r.mean()                                   # a leaf is just a number
+    go = X[:, j] &lt;= t
+    return (j, t, grow(X[go], r[go], depth - 1, min_leaf),
+                grow(X[~go], r[~go], depth - 1, min_leaf))
+
+def predict_tree(tree, X):
+    if not isinstance(tree, tuple):
+        return np.full(len(X), tree)
+    j, t, left, right = tree
+    return np.where(X[:, j] &lt;= t, predict_tree(left, X), predict_tree(right, X))
+
+def boost(X, y, rounds=100, lr=0.1, depth=3):
+    base, trees = y.mean(), []
+    pred = np.full(len(y), base)
+    for _ in range(rounds):
+        tree = grow(X, y - pred, depth)                   # fit what's still wrong
+        pred += lr * predict_tree(tree, X)
+        trees.append(tree)
+    return lambda Z: base + lr * sum(predict_tree(t, Z) for t in trees)</code></pre></div>
+<p>On a standard test problem this gives the same error as scikit-learn's version with the same settings. For squared error, "what's still wrong" is <code>y − pred</code>. For any other loss, fit the negative gradient instead. That's the "gradient" in the name.</p>
+<h4>What XGBoost and LightGBM add</h4>
+<div class="tw"><table><thead><tr><th scope="col">Idea</th><th scope="col">Why</th></tr></thead><tbody>
+<tr><td>Second derivatives</td><td>With G the sum of gradients and H of second derivatives in a leaf, its best value is −G ÷ (H + λ). The same formula scores splits, for any loss</td></tr>
+<tr><td>Penalties λ and γ</td><td>λ shrinks leaf values. A split must gain more than γ to be made</td></tr>
+<tr><td>Histograms</td><td>Put each feature in about 255 bins. Finding a split then costs the number of bins, not the number of rows</td></tr>
+<tr><td>Leaf-wise growth</td><td>LightGBM splits whichever leaf gains most. Faster to a low error, easier to overfit on small data, so limit <code>num_leaves</code></td></tr>
+<tr><td>Missing values</td><td>Each split learns which side they should go to</td></tr>
+<tr><td>Categories</td><td>CatBoost encodes them using only earlier rows in a random order, which avoids leaking the label</td></tr>
+</tbody></table></div>
+<h4>Explaining a prediction</h4>
+<ul>
+<li><strong>Built-in importance</strong> favours features with many distinct values. Don't rely on it alone.</li>
+<li><strong>Permutation importance:</strong> shuffle one column in the validation data and see how much the score drops. Honest, but two correlated features cover for each other and both look useless.</li>
+<li><strong>SHAP</strong> splits one prediction among its features fairly. Good for "why was this customer declined?" It explains the model, not the world.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Why do trees do so well on tables, when neural networks win on images and text?</summary><div>Columns in a table have different units and meanings, sudden jumps, and some are useless. Trees handle all of that: they don't care about scale, they split at a jump, and they ignore columns that don't help. Images and text have a structure of neighbouring, similar parts that networks are built to use. On very large tables, or when mixing tables with text, networks become competitive.</div></details>
+<details><summary>Can gradient boosting predict values outside the range it was trained on?</summary><div>No. Every leaf is an average of training values, so predictions level off at the edges. If sales grow every month, a tree model will predict too low for next year. Predict the change or the ratio to last year instead, or remove the trend with a simple model first.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Work out by hand the gain of the split in the example above using entropy instead of Gini. Then run the code on a dataset you know and compare it with a library.</p></aside>

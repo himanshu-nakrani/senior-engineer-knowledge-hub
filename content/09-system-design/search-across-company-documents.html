@@ -1,0 +1,41 @@
+title: Search across company documents
+about: Permissions are the hard part
+level: AI
+---
+<p><strong>Requirements:</strong> 20,000 employees ask questions over 50 million documents in 30 systems: wiki, drive, chat, tickets, code. Results in under 300 ms at p95, then an answer with sources. Nobody may ever learn something they couldn't have opened themselves. A lost permission must take effect within five minutes.</p>
+<p><strong>Estimates:</strong> 50 million documents at 8 chunks each is 400 million vectors. With 1,024 dimensions at one byte each that's 410 GB before the index, so several machines. At one bit per dimension it's 51 GB, and you re-score the best few hundred with full vectors from disk. See <a href="#vector-search-depth">vector search in depth</a>.</p>
+<h4>The hard part is permissions</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Approach</th><th scope="col">Good</th><th scope="col">Bad</th></tr></thead><tbody>
+<tr><td>Search everything, then remove what the user can't see</td><td data-l="Good">Simple, always current</td><td data-l="Bad">Often leaves nothing on the page. Counts and suggestions leak that documents exist</td></tr>
+<tr><td>Store allowed groups with each chunk and filter inside the search</td><td data-l="Good">Fast, full pages of results</td><td data-l="Bad">A copy of the permissions, which can be out of date</td></tr>
+<tr><td><strong>Both:</strong> filter inside, then check the final ten at the source</td><td data-l="Good">Fast and safe</td><td data-l="Bad">One more call, and you need an answer for when the source is down (hide the result)</td></tr>
+</tbody></table></div>
+<p>Store <strong>groups</strong> on documents rather than people. When someone changes team, you update one membership, not a million chunks. Look up the user's groups at query time from the directory, cached for a minute or two. An explicit "deny" always wins.</p>
+<h4>Getting documents in</h4>
+<ol>
+<li><strong>A connector per system</strong> listens for change events, and also does a slow full scan, because events get lost.</li>
+<li><strong>Three kinds of change</strong> travel separately: content, permissions and deletion. Permissions and deletions get their own fast queue, ahead of new content.</li>
+<li><strong>Parse, chunk and embed,</strong> skipping anything whose content hash hasn't changed.</li>
+</ol>
+<h4>Answering a question</h4>
+<ol>
+<li>Work out the user's groups from their verified sign-in, never from the request.</li>
+<li>Run keyword and vector search together, both filtered. Merge them with <a href="#retrieval-augmented-generation-end">rank fusion</a>.</li>
+<li>Re-rank with signals beyond the text: how recent, how often opened, whether it's the official page, how close the author is to the asker.</li>
+<li>Check access to the top results at the source.</li>
+<li>Show the results at once, and stream the written answer below them, with a source for each claim.</li>
+</ol>
+<h4>Caching without leaking</h4>
+<p>A cached answer was written for one person's permissions. Share it only between people with the same set of groups, or cache just the parts without permissions, such as the embedding of the question.</p>
+<h4>How you'd know it works</h4>
+<ul>
+<li><strong>Quality:</strong> recall@10 on real questions, separately for each system. An average hides the connector that broke.</li>
+<li><strong>Leaks:</strong> plant marked documents that test users must never see, and query for them all day. One appearance is an incident.</li>
+<li><strong>Freshness:</strong> time from a change at the source to a change in search, for content and for permissions.</li>
+<li><strong>Use:</strong> how often people open a result, and how often they ask again in other words.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Someone is removed from a project. When do they stop seeing its documents in search?</summary><div>Within the cache time of their group membership, a minute or two, because documents store the group and not the person. The final check at the source covers that gap for anything about to be shown. If the document's own list of groups changed instead, that goes through the fast permissions queue, with an alert if it falls more than five minutes behind.</div></details>
+<details><summary>A new contractor can see 0.01% of documents, and their search returns almost nothing. Why?</summary><div>An approximate index walks towards the nearest vectors and drops those the filter forbids. When nearly everything is forbidden, it gives up before finding ten that are allowed. Use an index that applies the filter while it walks and keeps going, or split the data by source. And when the allowed set is small, skip the index: comparing against all of it exactly is fast enough and never misses.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Draw the path of a permission change from the source system to a search result, with a time on each arrow. Then say what the user sees if each step is down.</p></aside>

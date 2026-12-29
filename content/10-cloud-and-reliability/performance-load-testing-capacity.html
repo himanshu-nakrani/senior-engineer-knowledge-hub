@@ -1,0 +1,34 @@
+title: Performance and capacity planning
+about: Load tests that tell you something
+level: Senior
+---
+<p>"Will it survive the sale?" is a question you can answer with arithmetic and an experiment. Most teams answer it with hope.</p>
+<h4>Two laws worth knowing</h4>
+<p><strong>Little's law:</strong> requests in progress = arrival rate × time each takes. A service handling 400 requests a second at 250 ms each has 100 in progress. If the database slows and time doubles, you need room for 200, or requests start queueing.</p>
+<p><strong>Waiting grows with load, and not in a straight line.</strong> For a simple queue, average time in the system is service time ÷ (1 − utilisation).</p>
+<div class="tw"><table><thead><tr><th scope="col">Utilisation</th><th scope="col">Response time, if the work takes 10 ms</th></tr></thead><tbody>
+<tr><td>50%</td><td>20 ms</td></tr>
+<tr><td>80%</td><td>50 ms</td></tr>
+<tr><td>90%</td><td>100 ms</td></tr>
+<tr><td>95%</td><td>200 ms</td></tr>
+<tr><td>99%</td><td>1,000 ms</td></tr>
+</tbody></table></div>
+<p>Real systems differ in detail but have the same shape. Running at 60–70% isn't waste; it's what keeps latency flat when traffic jumps.</p>
+<h4>A load test that tells the truth</h4>
+<ol>
+<li><strong>Write the question first.</strong> "Can checkout handle 3,000 orders a minute with p99 under 800 ms?"</li>
+<li><strong>Send requests at a fixed rate</strong> (an open model). Tools that wait for each reply before sending the next one slow down along with your server and hide the problem. This mistake is called coordinated omission.</li>
+<li><strong>Use realistic data:</strong> production-size tables, a spread of customers, a cache that starts cold.</li>
+<li><strong>Raise the load in steps</strong> until something breaks. The breaking point and <em>what</em> broke are the results. A pass at the expected load teaches you much less.</li>
+<li><strong>Hold it for hours</strong> at least once. Leaks and full disks take time.</li>
+</ol>
+<h4>Finding the limit</h4>
+<p>As load rises, throughput goes up in a line, then flattens. The resource that's full at that point is the bottleneck. Check CPU, memory, disk, network, connection pools, locks and downstream limits, in that order. Fix one and another takes its place, so stop when you reach the target.</p>
+<h4>Planning capacity</h4>
+<p>Take last year's peak, apply growth, multiply by a safety factor of 1.5 to 2, and check that you still fit with one zone gone. Find the parts that can't grow quickly: database size, provider quotas, IP addresses, GPU availability. Raise those limits weeks ahead, because autoscaling can't help with them.</p>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Adding servers made the system slower. How?</summary><div>A shared resource was already full. More servers mean more connections to the same database, more lock contention and more cache misses while they warm up. Beyond a point, coordination costs grow faster than the work gets done. Find the shared part and give it less to do.</div></details>
+<details><summary>How do you test for ten times today's traffic without ten times the budget?</summary><div>Test one slice: a single app server and a proportional share of the database, find its limit, then check that adding a second one nearly doubles it. Replay recorded traffic at higher speed. For shared parts such as the main database, test at full size for a short time, off-peak, with an off switch.</div></details>
+</div>
+<aside class="note pit"><p class="lab">Common mistakes</p><ul><li>Testing against an empty database.</li><li>Reporting averages.</li><li>Testing from one machine that becomes the bottleneck itself.</li></ul></aside>
+<aside class="note try"><p class="lab">Check yourself</p><p>Load-test any endpoint you own at a fixed rate, doubling every two minutes. Plot throughput and p99, mark the knee, and name the resource that ran out.</p></aside>

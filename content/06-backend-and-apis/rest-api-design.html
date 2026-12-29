@@ -1,0 +1,47 @@
+title: REST API design
+about: Resources, status codes, paging, versions and idempotency
+level: Core
+---
+<div class="code"><div><span>API sketch</span></div><pre data-lang="text" tabindex="0"><code>GET    /v1/orders?status=paid&amp;limit=20&amp;cursor=eyJpZCI6MTIzfQ   list, filtered, paginated
+GET    /v1/orders/{id}                                         read one
+POST   /v1/orders            Idempotency-Key: 7f3c...           create
+PATCH  /v1/orders/{id}                                         partial update
+DELETE /v1/orders/{id}                                         delete
+POST   /v1/orders/{id}/cancel                                  action that isn't plain CRUD</code></pre></div>
+<ul>
+<li><strong>Nouns for resources, HTTP verbs for actions.</strong> Plural collection names.</li>
+<li><strong>Idempotent methods:</strong> GET, PUT, DELETE should give the same result if repeated. POST isn't, so give it an <strong>idempotency key</strong>: the server stores the key with the result and returns the same result on a retry instead of charging twice.</li>
+<li><strong>Pagination:</strong> offset (<code>?page=5</code>) is simple but slow on large tables and skips or repeats rows when data changes. Cursor (keyset) pagination (<code>WHERE id &gt; last_id ORDER BY id LIMIT 20</code>) is stable and fast.</li>
+<li><strong>Errors:</strong> consistent body like <code>{"error": {"code": "INSUFFICIENT_FUNDS", "message": "...", "request_id": "..."}}</code>.</li>
+<li><strong>Versioning:</strong> in the URL (<code>/v1</code>) or a header. Additive changes (new optional fields) are safe; removing or renaming fields breaks clients.</li>
+<li><strong>Timeouts and retries:</strong> clients retry only safe or idempotent calls, with exponential backoff and jitter so retries don't arrive in synchronised waves.</li>
+</ul>
+<h4>REST vs gRPC vs GraphQL vs streaming</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Option</th><th scope="col">Strengths</th><th scope="col">Weaknesses</th><th scope="col">Typical use</th></tr></thead><tbody>
+<tr><td>REST + JSON</td><td data-l="Strengths">Simple, cacheable, universal</td><td data-l="Weaknesses">Over- or under-fetching, loose schemas</td><td data-l="Typical use">Public APIs, web backends</td></tr>
+<tr><td>gRPC + Protobuf</td><td data-l="Strengths">Fast binary, strict schema, streaming, code generation</td><td data-l="Weaknesses">Harder in browsers, less human-readable</td><td data-l="Typical use">Service-to-service</td></tr>
+<tr><td>GraphQL</td><td data-l="Strengths">Client picks fields, one round trip</td><td data-l="Weaknesses">Caching and rate limiting harder, N+1 on server</td><td data-l="Typical use">Complex UIs with many views</td></tr>
+<tr><td>WebSocket</td><td data-l="Strengths">Two-way, low latency</td><td data-l="Weaknesses">Stateful connections to scale</td><td data-l="Typical use">Chat, multiplayer, live collaboration</td></tr>
+<tr><td>Server-Sent Events</td><td data-l="Strengths">Simple one-way stream over HTTP</td><td data-l="Weaknesses">Server to client only</td><td data-l="Typical use">LLM token streaming, live feeds</td></tr>
+</tbody></table></div>
+<h4>Idempotency keys, implemented</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def create_payment(db, key, body):
+    with db.transaction():
+        row = db.one("""INSERT INTO idempotency (key, body_hash) VALUES (%s, %s)
+                        ON CONFLICT (key) DO NOTHING RETURNING key""", key, sha(body))
+        if row is None:                                 # this key has been used before
+            old = db.one("SELECT body_hash, response FROM idempotency "
+                         "WHERE key = %s FOR UPDATE", key)
+            if old.body_hash != sha(body): return 422, "Key reused with a different body"
+            return 200, old.response                    # replay the first answer
+        payment = insert_payment(db, body)              # same transaction as the key
+        db.run("UPDATE idempotency SET response = %s WHERE key = %s", payment.json(), key)
+    return 201, payment.json()</code></pre></div>
+<p>The unique key makes a concurrent duplicate wait until the first transaction finishes, then replay its answer. Comparing the body catches clients that reuse keys by mistake. If the work includes calling an outside provider, don't hold the transaction open: save a "pending" row, commit, call the provider with the same key, then record the outcome.</p>
+<h4>Stopping lost updates over HTTP</h4>
+<p>Return an <code>ETag</code> with each resource. Require <code>If-Match: "v7"</code> on PUT and PATCH, and answer <code>412 Precondition Failed</code> if the version has moved on. This is optimistic locking, using headers HTTP already has.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>How do you design an API so a client retry never double-charges?</summary><div>Client generates an idempotency key per logical operation. Server, in one transaction, inserts the key with a unique constraint and processes the payment; on a duplicate key it returns the stored response. Keys expire after a window like 24 hours.</div></details>
+<details><summary>PUT or PATCH?</summary><div>PUT replaces the whole resource, so repeating it is harmless, but a client that doesn't know about a new field will wipe it. PATCH changes only the fields you send. It isn't automatically safe to repeat: "set status to paid" is, "add 10" isn't. Most product APIs want PATCH with plain field values.</div></details>
+<details><summary>How do you change an API that 400 clients use?</summary><div>Add, don't change: new optional fields, new endpoints. When you must break something, run both versions, publish an end date, measure who still calls the old one, contact them by name, and return deprecation headers. Then do short planned outages of the old version to find the clients nobody remembers.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Design the endpoints for a library app that lends books, including pagination, one error body, and a borrow request that is safe to retry.</p></aside>

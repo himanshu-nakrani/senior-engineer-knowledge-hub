@@ -1,0 +1,38 @@
+title: SOLID with examples
+about: Five principles, shown in code
+level: Core
+---
+<ul>
+<li><strong>S, single responsibility:</strong> a class has one reason to change. An <code>Invoice</code> that computes totals, renders PDF and sends email has three. Split into <code>Invoice</code>, <code>InvoiceRenderer</code>, <code>InvoiceMailer</code>.</li>
+<li><strong>O, open/closed:</strong> add behaviour by adding code, not editing working code. Instead of a growing <code>if type == "upi" ... elif "card"</code>, define a <code>PaymentMethod</code> interface and add new classes.</li>
+<li><strong>L, Liskov substitution:</strong> a subclass must work anywhere its parent does. The classic violation: <code>Square</code> extends <code>Rectangle</code> but breaks when width and height are set separately.</li>
+<li><strong>I, interface segregation:</strong> many small interfaces beat one fat one. A printer-only device shouldn't implement <code>fax()</code>.</li>
+<li><strong>D, dependency inversion:</strong> depend on abstractions. Business logic takes a <code>Repository</code> interface, not a concrete Postgres class, so you can test with a fake and swap storage.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from abc import ABC, abstractmethod
+
+class PaymentMethod(ABC):
+    @abstractmethod
+    def charge(self, amount_paise: int) -&gt; str: ...
+
+class Upi(PaymentMethod):
+    def charge(self, amount_paise): return f"upi-{amount_paise}"
+
+class Card(PaymentMethod):
+    def charge(self, amount_paise): return f"card-{amount_paise}"
+
+class Checkout:
+    def __init__(self, method: PaymentMethod):   # injected dependency
+        self.method = method
+    def pay(self, cart): return self.method.charge(cart.total_paise())</code></pre></div>
+<p>Four more ideas that come up with them:</p>
+<ul>
+<li><strong>Composition over inheritance:</strong> hold another object instead of extending its class. Inheritance ties the two together tightly.</li>
+<li><strong>DRY</strong> (don't repeat yourself): but leave two pieces of code alone if they only look alike and change for different reasons.</li>
+<li><strong>YAGNI</strong> (you aren't going to need it): don't build for a future you're imagining.</li>
+<li><strong>Deep modules:</strong> aim for a simple interface that hides a lot of work.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Can following SOLID make code worse?</summary><div>Yes. Applied everywhere, it gives you an interface for every class, factories that build factories, and a simple flow spread over fifteen files. The principles answer a specific pain: this code changes often and each change breaks something else. If a class has one implementation and no test needs a fake, a plain class is better.</div></details>
+<details><summary>What's the difference between dependency inversion and dependency injection?</summary><div>Inversion is the design rule: high-level code depends on an interface it owns, and the detail implements it. Injection is a technique: pass collaborators in rather than creating them inside. You can inject a concrete class and still not have inverted anything.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Add a <code>Wallet</code> payment method to the example without editing <code>Checkout</code>, then name the principle that made it possible.</p></aside>

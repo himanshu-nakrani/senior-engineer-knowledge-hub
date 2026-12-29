@@ -1,0 +1,31 @@
+title: On-call in practice
+about: Alerts worth waking up for, and runbooks that work
+level: Senior
+---
+<p>Being a calm, effective on-call engineer is one of the clearest signals of seniority. It's also what interviewers probe with "tell me about an outage you handled".</p>
+<h4>Alerts worth waking up for</h4>
+<ul>
+<li>Alert on <strong>symptoms users feel</strong> (error rate, latency, failed checkouts), not on every cause (CPU at 80%).</li>
+<li>Use <strong>burn-rate alerts</strong> on the <abbr title="service level objective">SLO</abbr>: page if you're spending the monthly error budget 14x faster than allowed over the last hour; open a ticket for slower burns.</li>
+<li>Every page must be <strong>actionable</strong> and link to a runbook. If nobody acts on an alert, delete or downgrade it.</li>
+<li>Track pages per week. More than a couple of out-of-hours pages a week burns people out and is itself a reliability bug.</li>
+</ul>
+<h4>A runbook template</h4>
+<div class="code"><div><span>Runbook template</span></div><pre data-lang="text" tabindex="0"><code>Alert: checkout-api 5xx rate above 2% for 5 min
+What it means: customers can't complete payment.
+First checks (5 min):
+  1. Dashboard "Checkout overview": which endpoints, since when?
+  2. Recent deploys or flag changes in the last hour?  -&gt; roll back first
+  3. Dependency panel: payment gateway, inventory, DB latency
+Mitigations:
+  - Roll back: ./deploy rollback checkout-api
+  - Fail over payment provider: set flag payments.provider=secondary
+  - Shed load: enable flag checkout.queue_mode
+Escalate: payments on-call if gateway errors; DB on-call if replication lag &gt; 30 s
+Afterwards: incident doc + post-mortem within 3 working days</code></pre></div>
+<h4>A dashboard that answers questions fast</h4>
+<p>Top row: the four golden signals for the service. Second row: each dependency's latency and errors. Third row: saturation (CPU, memory, pool usage, queue depth). Deploy and flag-change markers on every graph, because "what changed?" is the first question in every incident.</p>
+<aside class="note scene"><p class="lab">A typical scenario</p><p>At 2 a.m. an on-call engineer saw checkout errors jump to 30%. The dashboard's deploy markers showed nothing new, but the dependency row showed the payment gateway's latency at 9 seconds. They flipped the feature flag to the secondary provider in four minutes, errors fell to normal, and they posted a status update before starting root-cause work. The post-mortem added automatic failover, which handled the same failure on its own a month later.</p></aside>
+<h4>Interview question</h4><div class="qa">
+<details><summary>You're paged at 3 a.m. for a service you've never seen. What do you do first?</summary><div>Acknowledge it, so others know someone has it. Read the alert's runbook and check how many users are affected. Look for what changed: deploys, flags, traffic, a provider's status page. If a safe rollback or switch exists, use it before you fully understand the cause. If you're not making progress in about 15 minutes, call someone who knows it. Waking a colleague is cheaper than a longer outage.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Take the noisiest alert you have met and either rewrite it to fire on a user-facing symptom, with a runbook, or make the case for deleting it.</p></aside>

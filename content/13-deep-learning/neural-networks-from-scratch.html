@@ -1,0 +1,71 @@
+title: Neural networks from scratch
+about: Backpropagation in 40 lines, and how to prove it's right
+level: AI
+---
+<p>Writing a network with nothing but NumPy takes about 40 lines, and it's the quickest way to be sure you understand backpropagation. It's also a real interview task.</p>
+<h4>The idea in three sentences</h4>
+<p>Going forward, keep every layer's output. At the end, work out how the loss changes with the last layer's scores. Then walk back, and at each layer ask two questions: how should these weights change, and what do I pass to the layer below?</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import numpy as np
+
+class MLP:
+    def __init__(self, sizes, seed=0):
+        rng = np.random.default_rng(seed)
+        self.W = [rng.normal(0, np.sqrt(2 / a), (a, b)) for a, b in zip(sizes, sizes[1:])]
+        self.b = [np.zeros(b) for b in sizes[1:]]
+
+    def forward(self, X):
+        self.h = [X]                             # keep every layer for the way back
+        for i, (W, b) in enumerate(zip(self.W, self.b)):
+            z = self.h[-1] @ W + b
+            self.h.append(np.maximum(z, 0) if i &lt; len(self.W) - 1 else z)
+        return self.h[-1]
+
+    def loss_and_grads(self, X, y):
+        z, n = self.forward(X), len(y)
+        p = np.exp(z - z.max(1, keepdims=True))  # subtract the max: no overflow
+        p /= p.sum(1, keepdims=True)
+        loss = -np.log(p[np.arange(n), y] + 1e-12).mean()
+        g = p.copy()
+        g[np.arange(n), y] -= 1                  # d loss / d logits = p - one_hot
+        g /= n
+        gW, gb = [], []
+        for i in reversed(range(len(self.W))):
+            gW.append(self.h[i].T @ g)           # (in, n) @ (n, out)
+            gb.append(g.sum(0))
+            g = g @ self.W[i].T                  # back through the weights
+            if i:
+                g = g * (self.h[i] &gt; 0)          # back through ReLU
+        return loss, gW[::-1], gb[::-1]
+
+    def step(self, X, y, lr=0.1):
+        loss, gW, gb = self.loss_and_grads(X, y)
+        for i in range(len(self.W)):
+            self.W[i] -= lr * gW[i]
+            self.b[i] -= lr * gb[i]
+        return loss</code></pre></div>
+<p>Shapes make this easy to remember. A weight matrix is (in, out), so its gradient must be too, and (in, n) @ (n, out) is the only way to combine what you have. If you forget a formula, write down the shapes.</p>
+<h4>Prove it's right</h4>
+<p>Move one weight up and down a tiny amount, measure the loss, and compare the slope with your gradient:</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def gradient_check(net, X, y, eps=1e-5):
+    _, gW, _ = net.loss_and_grads(X, y)
+    W, worst = net.W[0], 0.0
+    for idx in [(0, 0), (1, 2), (3, 1)]:
+        keep = W[idx]
+        W[idx] = keep + eps; up = net.loss_and_grads(X, y)[0]
+        W[idx] = keep - eps; down = net.loss_and_grads(X, y)[0]
+        W[idx] = keep
+        worst = max(worst, abs((up - down) / (2 * eps) - gW[0][idx]))
+    return worst  # about 1e-7 or less when backprop is right</code></pre></div>
+<p>Trained for 30 passes over 1,200 small images of digits, this network with one hidden layer of 64 units gets 92% on the 597 it hasn't seen. k nearest neighbours gets 96% on the same split, with no training at all. Always have a simple comparison.</p>
+<h4>Things they ask next</h4>
+<ul>
+<li><strong>Why random starting weights?</strong> If all are equal, every unit in a layer gets the same gradient and they stay copies of each other for ever.</li>
+<li><strong>Why √(2/in)?</strong> It keeps the size of the signal about the same from layer to layer when half of it is cut off by ReLU.</li>
+<li><strong>Add L2:</strong> add <code>l2 * W</code> to the weight gradient. <strong>Add momentum:</strong> keep a running average of the gradient and step along that.</li>
+<li><strong>Memory:</strong> training has to keep every layer's output for the way back. Prediction doesn't. That's why training needs several times more memory.</li>
+</ul>
+<h4>Interview questions</h4><div class="qa">
+<details><summary>Derive the gradient of softmax with cross-entropy at the logits.</summary><div>The loss is −z_y + log Σ exp(z_j). The derivative of the first part is −1 for the correct class and 0 elsewhere. The derivative of the second part is exp(z_k) ÷ Σ exp(z_j), which is the predicted probability. Together: p − y, prediction minus truth. It's the same form as in linear and logistic regression.</div></details>
+<details><summary>Your network's loss doesn't move at all. Where do you look?</summary><div>Try to overfit 16 examples. If that fails, check in this order: is the gradient zero (dead ReLUs, or a layer cut off from the graph), is the learning rate far too small, are the labels aligned with the inputs, is the update applied at all. Compare one gradient with the numeric check. If 16 examples work, the code is fine and it's data, scale or learning rate.</div></details>
+</div>
+<aside class="note try"><p class="lab">Check yourself</p><p>Write the network without looking, for two layers only. Run the gradient check. Then break one line on purpose and see the check catch it.</p></aside>

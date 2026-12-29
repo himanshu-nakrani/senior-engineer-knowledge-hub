@@ -1,0 +1,38 @@
+title: Backtracking
+about: Try, recurse, undo, and cut dead branches early
+level: Core
+---
+<p><strong>Signal:</strong> "all combinations / permutations / subsets", constraint puzzles like N-Queens or Sudoku.</p>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def subsets(nums):
+    out, path = [], []
+    def go(i):
+        if i == len(nums): out.append(path[:]); return
+        go(i + 1)                       # skip nums[i]
+        path.append(nums[i]); go(i + 1); path.pop()   # take it, then undo
+    go(0); return out
+
+def permutations(nums):
+    out, path, used = [], [], [False]*len(nums)
+    def go():
+        if len(path) == len(nums): out.append(path[:]); return
+        for i, x in enumerate(nums):
+            if used[i]: continue
+            used[i] = True; path.append(x); go(); path.pop(); used[i] = False
+    go(); return out</code></pre></div>
+<p>Make a choice, recurse, undo the choice. Prune early when a partial path can't succeed. To skip duplicates, sort first and skip <code>nums[i] == nums[i-1]</code> at the same depth.</p>
+<h4>N-Queens with bitmasks: pruning you can see</h4>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def n_queens(n):                               # number of solutions
+    full = (1 &lt;&lt; n) - 1
+    def place(cols, left, right):              # squares attacked in this row
+        if cols == full: return 1
+        count, free = 0, full &amp; ~(cols | left | right)
+        while free:
+            bit = free &amp; -free                 # lowest free column
+            free ^= bit
+            count += place(cols | bit, (left | bit) &lt;&lt; 1, (right | bit) &gt;&gt; 1)
+        return count
+    return place(0, 0, 0)</code></pre></div>
+<p><strong>Know the size of the tree.</strong> Subsets are 2ⁿ, permutations n!, and choosing k from n is C(n, k); copying each answer adds a factor of n. If the limits make that impossible, the problem wants dynamic programming, which is backtracking that remembers.</p><p><strong>Practise:</strong> combination sum I and II, subsets II, word search, palindrome partitioning, N-Queens, letter combinations of a phone number, generate parentheses.</p>
+<h4>Interview question</h4><div class="qa">
+<details><summary>What's the difference between backtracking and dynamic programming?</summary><div>Both explore choices recursively. Backtracking walks every path and usually needs the paths themselves. Dynamic programming applies when many paths lead to the same subproblem and only its value matters, so you store it once. If your recursive function depends on few distinct arguments, add a memo and you've crossed over.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Write N-Queens for n = 8 and confirm it finds 92 solutions.</p></aside>

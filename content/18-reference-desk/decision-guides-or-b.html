@@ -1,0 +1,41 @@
+title: Decision guides: A or B?
+about: A default for each choice, and what would change it
+level: Reference
+---
+<p>Short answers to the choices that come up most. Each row gives a default and what would change it. Follow the links when you need the reasoning.</p>
+<h4>Data</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Start with</th><th scope="col">Switch when</th></tr></thead><tbody>
+<tr><td>SQL or NoSQL</td><td data-l="Start with">PostgreSQL</td><td data-l="Switch when">You have very high write volume, a few fixed query shapes, and no joins. See <a href="#choosing-database">choosing a database</a></td></tr>
+<tr><td>Read replica or cache</td><td data-l="Start with">An index, then a cache for hot keys</td><td data-l="Switch when">Many different queries are slow, so a cache would rarely hit: add a replica</td></tr>
+<tr><td>Normalise or denormalise</td><td data-l="Start with">Normalise</td><td data-l="Switch when">A measured read is too slow and you can name who keeps the copy right. See <a href="#data-modelling-from-questions">data modelling</a></td></tr>
+<tr><td>Partition or shard</td><td data-l="Start with">Partition inside one database</td><td data-l="Switch when">One machine can't take the writes. See <a href="#replication-sharding-migrations">sharding</a></td></tr>
+<tr><td>Postgres search or a search engine</td><td data-l="Start with">Postgres full-text</td><td data-l="Switch when">You need tuned relevance, facets or heavy search traffic. See <a href="#search-engines-inverted-indexes">search engines</a></td></tr>
+<tr><td>Offset or cursor pagination</td><td data-l="Start with">Cursor</td><td data-l="Switch when">Users must jump to page 7 of a small list</td></tr>
+</tbody></table></div>
+<h4>Services</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Start with</th><th scope="col">Switch when</th></tr></thead><tbody>
+<tr><td>Monolith or microservices</td><td data-l="Start with">One well-divided application</td><td data-l="Switch when">Teams block each other's releases or parts need very different scaling. See <a href="#architecture-styles">architecture styles</a></td></tr>
+<tr><td>REST or gRPC</td><td data-l="Start with">REST for anything outside your company</td><td data-l="Switch when">Internal calls that need speed, streaming or strict types: gRPC. See <a href="#rest-api-design">API design</a></td></tr>
+<tr><td>Call or event</td><td data-l="Start with">A direct call when you need the answer</td><td data-l="Switch when">Others only need to know it happened: publish an event</td></tr>
+<tr><td>Queue or log (SQS or Kafka)</td><td data-l="Start with">A queue, or a database table</td><td data-l="Switch when">Several consumers, replay, or order per key: a log. See <a href="#queues-kafka-event-driven">queues and Kafka</a></td></tr>
+<tr><td>Polling, <abbr title="server-sent events">SSE</abbr> or WebSocket</td><td data-l="Start with">Polling every 30 s if that's fresh enough</td><td data-l="Switch when">Server pushes: SSE. Both sides talk: WebSocket. See <a href="#real-time-at-scale">real time</a></td></tr>
+<tr><td>Saga or two-phase commit</td><td data-l="Start with">Keep it in one database</td><td data-l="Switch when">It crosses services: a saga. See <a href="#distributed-transactions-sagas">sagas</a></td></tr>
+</tbody></table></div>
+<h4>Code and infrastructure</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Start with</th><th scope="col">Switch when</th></tr></thead><tbody>
+<tr><td>Threads, async or processes</td><td data-l="Start with">Async for many network calls</td><td data-l="Switch when">Blocking libraries: threads. CPU work in Python: processes. See <a href="#concurrency-races-locks-deadlocks">concurrency</a></td></tr>
+<tr><td>Optimistic or pessimistic locking</td><td data-l="Start with">Optimistic (a version column)</td><td data-l="Switch when">Conflicts are frequent or retries are expensive. See <a href="#transactions-isolation-locking">locking</a></td></tr>
+<tr><td>Inheritance or composition</td><td data-l="Start with">Composition</td><td data-l="Switch when">It's truly an "is a" and the base class is stable</td></tr>
+<tr><td>Rolling, blue-green or canary</td><td data-l="Start with">Rolling</td><td data-l="Switch when">Instant rollback: blue-green. Risky change with good metrics: canary. See <a href="#ci-cd-deployment-strategies">deployments</a></td></tr>
+<tr><td>Kubernetes or managed containers</td><td data-l="Start with">Managed containers</td><td data-l="Switch when">You have many services and people to run a platform. See <a href="#cloud-building-blocks">cloud choices</a></td></tr>
+</tbody></table></div>
+<h4>AI</h4>
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Choice</th><th scope="col">Start with</th><th scope="col">Switch when</th></tr></thead><tbody>
+<tr><td>Prompt, <abbr title="retrieval-augmented generation">RAG</abbr> or fine-tune</td><td data-l="Start with">A good prompt and examples</td><td data-l="Switch when">It lacks knowledge: RAG. Behaviour is inconsistent or too costly at volume: fine-tune. See <a href="#when-fine-tune-how">fine-tuning</a></td></tr>
+<tr><td>RAG or long context</td><td data-l="Start with">Paste it in, if it fits and is used once</td><td data-l="Switch when">The corpus is large, changes, or has permissions. See <a href="#retrieval-augmented-generation-end">RAG</a></td></tr>
+<tr><td>Workflow or agent</td><td data-l="Start with">A workflow with fixed steps</td><td data-l="Switch when">You can't list the steps in advance. See <a href="#tool-use-function-calling">agents</a></td></tr>
+<tr><td>One agent or several</td><td data-l="Start with">One</td><td data-l="Switch when">Independent sub-tasks that each need a lot of reading</td></tr>
+<tr><td>API or self-hosted</td><td data-l="Start with">An API</td><td data-l="Switch when">Data can't leave, or GPUs would stay busy all day. See <a href="#serving-models-making-inference">serving</a></td></tr>
+<tr><td>Gradient boosting or an LLM</td><td data-l="Start with">Boosting for tables of numbers</td><td data-l="Switch when">The input is text, images or messy documents. See <a href="#classical-machine-learning">classical ML</a></td></tr>
+<tr><td>Fast or reasoning model</td><td data-l="Start with">Fast</td><td data-l="Switch when">The task has several dependent steps and mistakes are costly. See <a href="#reasoning-models-mixture-experts">reasoning models</a></td></tr>
+</tbody></table></div>

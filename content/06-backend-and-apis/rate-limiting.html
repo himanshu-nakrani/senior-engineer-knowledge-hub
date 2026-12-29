@@ -1,0 +1,44 @@
+title: Rate limiting
+about: Token buckets, and one that works across many servers
+level: Core
+---
+<div class="tw"><table class="stack"><thead><tr><th scope="col">Algorithm</th><th scope="col">How it works</th><th scope="col">Trade-off</th></tr></thead><tbody>
+<tr><td>Fixed window</td><td data-l="How it works">Count per minute bucket</td><td data-l="Trade-off">Simple; allows 2x burst at window edges</td></tr>
+<tr><td>Sliding window log</td><td data-l="How it works">Store each request timestamp</td><td data-l="Trade-off">Exact; memory heavy</td></tr>
+<tr><td>Sliding window counter</td><td data-l="How it works">Weighted blend of current and previous window</td><td data-l="Trade-off">Close to exact, cheap</td></tr>
+<tr><td>Token bucket</td><td data-l="How it works">Tokens refill at rate r up to capacity b; each request takes one</td><td data-l="Trade-off">Allows controlled bursts; most common</td></tr>
+<tr><td>Leaky bucket</td><td data-l="How it works">Queue drains at a fixed rate</td><td data-l="Trade-off">Smooth output, adds delay</td></tr>
+</tbody></table></div>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>import time, threading
+class TokenBucket:
+    def __init__(self, rate, capacity):
+        self.rate, self.cap = rate, capacity
+        self.tokens, self.last = capacity, time.monotonic()
+        self.lock = threading.Lock()
+    def allow(self):
+        with self.lock:
+            now = time.monotonic()
+            self.tokens = min(self.cap, self.tokens + (now - self.last) * self.rate)
+            self.last = now
+            if self.tokens &gt;= 1:
+                self.tokens -= 1
+                return True
+            return False</code></pre></div>
+<p><strong>Distributed:</strong> keep counters in Redis and update them atomically with a Lua script (or <code>INCR</code> + <code>EXPIRE</code> for fixed windows), keyed by user or API key. Return <code>429</code> with a <code>Retry-After</code> header.</p>
+<h4>A token bucket in Redis</h4>
+<div class="code"><div><span>Lua, runs atomically inside Redis</span></div><pre data-lang="lua" tabindex="0"><code>-- KEYS[1] bucket; ARGV: capacity, refill per second, cost
+local now = redis.call('TIME'); now = now[1] + now[2] / 1e6  -- one clock for every client
+local b = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local cap, rate, cost = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+local tokens = tonumber(b[1]) or cap
+tokens = math.min(cap, tokens + (now - (tonumber(b[2]) or now)) * rate)
+local ok = tokens &gt;= cost
+if ok then tokens = tokens - cost end
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)
+redis.call('EXPIRE', KEYS[1], math.ceil(cap / rate) * 2)          -- idle users clean up
+-- allowed, seconds to wait
+return { ok and 1 or 0, tostring(ok and 0 or (cost - tokens) / rate) }</code></pre></div>
+<p>The script reads, decides and writes as one step, so parallel requests can't both spend the last token. Using Redis's clock avoids trusting app servers whose clocks disagree. The <em>cost</em> argument lets an expensive export count for more than a simple read; LLM products charge by estimated tokens this way.</p><h4>Interview questions</h4><div class="qa">
+<details><summary>Redis is down. Does your rate limiter let everyone in or keep everyone out?</summary><div>Decide per endpoint. For ordinary product traffic, fail open, with a rough in-process limit as a backstop, because blocking every customer is worse than a burst. For login attempts, <abbr title="one-time password">OTP</abbr> sends and anything that costs money per call, fail closed. Alert either way.</div></details>
+<details><summary>How would you limit fairly in a multi-tenant system?</summary><div>Layer the limits: per user, per tenant and global. Then schedule fairly as well: give each tenant its own queue and take from them in turn, so one tenant's batch job waits behind itself and not in front of everyone else.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Port the token bucket to Redis with a Lua script, then prove with 50 parallel clients that it never lets through more than the limit.</p></aside>

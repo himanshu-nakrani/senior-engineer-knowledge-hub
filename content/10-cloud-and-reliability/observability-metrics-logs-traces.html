@@ -1,0 +1,31 @@
+title: Observability
+about: Metrics, logs and traces, and which to open first
+level: Senior
+---
+<ul>
+<li><strong>Metrics</strong> (Prometheus, Datadog, CloudWatch): numbers over time, cheap to keep, great for alerts. Counters, gauges, histograms.</li>
+<li><strong>Logs:</strong> structured JSON with a request ID, user or tenant ID and level. Never log secrets or raw personal data.</li>
+<li><strong>Traces</strong> (OpenTelemetry → Jaeger, Tempo, Honeycomb): one request across services as spans with timings. The fastest way to find which hop is slow.</li>
+<li><strong>Golden signals:</strong> latency, traffic, errors, saturation. <strong>RED</strong> for services (rate, errors, duration). <strong>USE</strong> for resources (utilisation, saturation, errors).</li>
+<li><strong>Use percentiles, not averages.</strong> An average of 100 ms can hide a p99 of 3 seconds, and with many calls per page, most users hit the tail.</li>
+<li><strong>Cardinality:</strong> putting user IDs into metric labels explodes storage. Put high-cardinality data in logs and traces.</li>
+<li><strong>Good alerts</strong> page a human only for user-facing symptoms that need action now (error budget burning). Everything else goes to a ticket or dashboard.</li>
+</ul>
+<div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from opentelemetry import trace
+tracer = trace.get_tracer("orders")
+
+def place_order(req):
+    with tracer.start_as_current_span("place_order") as span:
+        span.set_attribute("order.items", len(req.items))
+        with tracer.start_as_current_span("charge_payment"):
+            charge(req)</code></pre></div>
+<h4>Why you can't average percentiles</h4>
+<p>If one server's p99 is 100 ms and another's is 900 ms, the overall p99 isn't 500 ms; it depends on how many requests each one served. Store histograms (counts per latency bucket), add up the buckets from all servers, and then calculate the percentile. That's what this query does:</p>
+<div class="code"><div><span>PromQL</span></div><pre data-lang="text" tabindex="0"><code>histogram_quantile(0.99,
+  sum by (le) (rate(http_request_duration_seconds_bucket{service="checkout"}[5m])))</code></pre></div>
+<h4>The maths of tails</h4>
+<p>If a page makes 30 backend calls in parallel and each has a 1% chance of being slow, the chance that at least one is slow is 1 − 0.99³⁰ = 26%. A p99 problem in one service is a problem for a quarter of page views. That's why large systems care so much about p99.</p>
+<h4>Sampling traces</h4>
+<p>Keeping every trace is expensive and most are boring. <strong>Head sampling</strong> decides at the start (keep 1%) and misses rare errors. <strong>Tail sampling</strong> waits until the trace is finished and keeps the slow and failed ones, plus a small share of normal ones for comparison.</p><h4>Interview question</h4><div class="qa">
+<details><summary>Everything on your dashboard is green, but customers say it's broken. How?</summary><div>You're measuring your servers, not their experience. Requests that never reach you (DNS, <abbr title="content delivery network: copies of your files near users">CDN</abbr>, a crash in the app) don't count as errors. A 200 response carrying an error message looks like success. One region or one large customer disappears in the average. Add checks from outside, measure in the client, and count business events, such as orders per minute.</div></details>
+</div><aside class="note try"><p class="lab">Check yourself</p><p>Add one trace with two nested spans to a service you own, then find the slowest step from the trace alone.</p></aside>
