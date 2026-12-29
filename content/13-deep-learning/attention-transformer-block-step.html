@@ -71,6 +71,9 @@ class TinyGPT(nn.Module):
             logits.view(-1, logits.size(-1)), targets.view(-1))
         return logits, loss</code></pre></div>
 <p>Train it on a text file with targets = input shifted by one token, and sample by repeatedly appending the predicted token. Doing this once (Karpathy's "Let's build GPT" walks through it) makes everything later easier.</p>
+<h4 id="try-attention">Try it: what does each word look at?</h4>
+<p>Pick a word to see which words it takes information from. The vectors are made up by hand, so that you can follow the sums. A real model learns them.</p>
+<div class="demo" data-lab="attention" data-card="Pick a word and see which earlier words it draws on"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Architecture variants</h4>
 <ul>
 <li><strong>Encoder-only</strong> (BERT): sees both directions; good for classification and embeddings.</li>

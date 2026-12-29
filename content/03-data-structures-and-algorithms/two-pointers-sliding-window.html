@@ -22,6 +22,9 @@ def longest_unique(s):
         best = max(best, r - l + 1)
     return best</code></pre></div>
 <p>General form: expand <code>r</code> every step; while the window breaks the rule, move <code>l</code> forward and undo its effect; record the answer. Each index enters and leaves once, so it's O(n).</p>
+<h4 id="try-sliding-window">Try it: slide the window</h4>
+<p>Type a word with repeats in it. The window finds the longest stretch with no letter twice.</p>
+<div class="demo" data-lab="sliding-window" data-card="Watch both edges move past a repeated letter"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Shrinking windows: the harder template</h4>
 <div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>from collections import Counter
 

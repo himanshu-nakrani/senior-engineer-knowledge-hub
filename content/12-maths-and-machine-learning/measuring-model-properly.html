@@ -25,6 +25,9 @@ def interval(metric, y, score, rounds=1000, seed=0):
 <p><strong>ROC-AUC</strong> is a probability: pick one positive and one negative at random, and it's the chance that the positive gets the higher score. <strong>Average precision</strong> looks only at the top of the list, which is what you care about when positives are rare.</p>
 <h4>Why AUC can fool you</h4>
 <p>Suppose 100 frauds hide in 100,000 payments. A model that catches 90 of them while wrongly flagging 2% of the good ones looks excellent on the <abbr title="receiver operating characteristic">ROC</abbr> curve. But 2% of 99,900 is about 2,000 alerts, so only 90 of 2,088 are real: 4% precision. The review team would switch it off. Always turn the metric into "alerts a day, and how many are right".</p>
+<h4 id="try-threshold">Try it: where would you set the bar?</h4>
+<p>Move the threshold and read what lands on the review team. Then make fraud rarer and look at precision again.</p>
+<div class="demo" data-lab="threshold" data-card="Move a fraud threshold and count the false alarms"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Splitting the data the way it will be used</h4>
 <div class="tw"><table><thead><tr><th scope="col">Situation</th><th scope="col">Split</th></tr></thead><tbody>
 <tr><td>Rows are independent, one per customer</td><td>Random, keeping the class balance</td></tr>

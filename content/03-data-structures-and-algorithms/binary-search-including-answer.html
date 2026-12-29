@@ -16,6 +16,9 @@ import math
 def min_speed(piles, h):
     return first_true(1, max(piles),
         lambda k: sum(math.ceil(p / k) for p in piles) &lt;= h)</code></pre></div>
+<h4 id="try-binary-search">Try it: halve the search</h4>
+<p>Pick a number to look for. Before each step, say out loud which half goes away.</p>
+<div class="demo" data-lab="binary-search" data-card="See why 16 numbers need only 4 or 5 looks"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Rotated arrays: one half is always sorted</h4>
 <div class="code"><div><span>Python</span></div><pre data-lang="python" tabindex="0"><code>def search_rotated(a, x):
     lo, hi = 0, len(a) - 1

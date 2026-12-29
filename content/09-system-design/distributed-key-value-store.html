@@ -12,6 +12,9 @@ level: Senior
 <li><strong>What does each node store?</strong> An <abbr title="log-structured merge">LSM</abbr> tree: append to a log, update memory, flush sorted files, compact later. Writes stay sequential and Bloom filters keep reads quick.</li>
 <li><strong>How do nodes know who's alive?</strong> Gossip: every second each node swaps its membership list with a few others, so news spreads without a central server.</li>
 </ol>
+<h4 id="try-hash-ring">Try it: add a server</h4>
+<p>Add a server and compare how many keys move with a ring and with hash mod N. Then give each server only one point on the ring.</p>
+<div class="demo" data-lab="hash-ring" data-card="Add a server and count how many keys have to move"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>When things fail</h4>
 <div class="tw"><table><thead><tr><th scope="col">Failure</th><th scope="col">What handles it</th></tr></thead><tbody>
 <tr><td>A replica is down for a minute</td><td><strong>Hinted handoff:</strong> another node keeps the write with a note and delivers it when the replica returns</td></tr>

@@ -20,6 +20,9 @@ def sample(logits, temperature=0.8, top_p=0.95):
     sorted_p = sorted_p * keep
     choice = torch.multinomial(sorted_p / sorted_p.sum(), 1)
     return idx[choice]</code></pre></div>
+<h4 id="try-sampling">Try it: choose the next word</h4>
+<p>Change one setting at a time. The pale bar is what the model said. The solid bar is what sampling uses.</p>
+<div class="demo" data-lab="sampling" data-card="Turn up the temperature and watch the odds change"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Why generation speed is about memory, not maths</h4>
 <p>To produce one token, the GPU reads every active weight once. An 8B model in 16-bit is 16 GB. A GPU that reads 3.3 TB of memory a second can therefore do at most 3,300 ÷ 16 ≈ 206 tokens a second for a single conversation, whatever its compute power. In 4-bit the weights are 4 GB and the ceiling is about 800. Batching helps because one read of the weights serves every request in the batch.</p>
 <p>This one calculation explains three things. Quantising speeds up decoding. Mixture-of-experts models are quick for their size, because fewer weights are read. And serving one user at a time wastes a GPU.</p><h4>Interview questions</h4><div class="qa">

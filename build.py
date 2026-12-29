@@ -8,6 +8,7 @@ syntax error, so a broken page is never deployed.
 """
 
 import ast
+import hashlib
 import html
 import re
 import shutil
@@ -32,6 +33,9 @@ LEVELS = {
 ROUTES = {"s": "SDE 2", "n": "Senior Software Engineer", "a": "Senior AI Engineer"}
 AI_PARTS = range(12, 16)  # on the map, the AI line leaves the others here
 LESSON = re.compile(r"<!-- lesson: ([a-z0-9-]+) -->")
+LAB = re.compile(
+    r'<h4 id="(try-[a-z-]+)">Try it: (.*?)</h4>\n<p>.*?</p>\n<div class="demo" data-lab="([a-z-]+)" data-card="(.*?)">'
+)
 GROUP = re.compile(r'<h3 class="gh">(.*?)</h3>')
 
 
@@ -133,7 +137,7 @@ def label(part):
 
 def route_map(parts, total):
     """The transit map on the home page."""
-    main, branch = 196, 276  # the height of the two lines
+    main, branch = 176, 256  # the height of the two lines
     x = {n: 48 + 56 * (n - 2) for n in range(2, 12)}
     x.update({12: 692, 13: 784, 14: 876, 15: 968, 16: 1092, 17: 1148, 18: 1204})
     below = {
@@ -143,12 +147,17 @@ def route_map(parts, total):
         15: ("Fine-tuning", "and serving"),
     }
     out = [
-        '<svg viewBox="0 0 1300 366" role="group" aria-label="Route map">',
-        f'<path class="r-s" d="M48 {main - 9} H1204"/><path class="r-n" d="M48 {main} H1204"/>'
-        f'<path class="r-a" d="M48 {main + 9} H574 Q584 {main + 9} 591 {main + 16}'
+        '<svg viewBox="0 0 1300 330" role="group" aria-label="Route map">',
+        f'<path class="r-s" d="M-20 {main - 9} H1204"/><path class="r-n" d="M-20 {main} H1204"/>'
+        f'<path class="r-a" d="M-20 {main + 9} H574 Q584 {main + 9} 591 {main + 16}'
         f" L639 {branch - 7} Q646 {branch} 656 {branch} H1004 Q1014 {branch} 1021 {branch - 7}"
         f' L1069 {main + 16} Q1076 {main + 9} 1086 {main + 9} H1204"/>',
     ]
+    # drawn around 0, 0. The script puts it on the line of the chosen route.
+    out.append(
+        '<g class="train" aria-hidden="true"><g><rect x="-27" y="-13" width="54" height="26" rx="9"/>'
+        '<path d="M-20 -5h6v10h-6zM14 -5h6v10h-6z"/></g></g>'
+    )
     for part in parts[1:]:
         n, name = part["n"], part["menu"]
         # part 8 has no lessons for SDE 2, so its stop is smaller and sits on two lines only
@@ -179,7 +188,7 @@ def route_map(parts, total):
         f'<text x="50" y="{k * 25 + 5}">{name}, {total[r]} lessons</text>'
         for k, (r, name) in enumerate(ROUTES.items())
     )
-    out.append(f'<g class="key" transform="translate(724 44)">{key}</g></svg>')
+    out.append(f'<g class="key" transform="translate(724 26)">{key}</g></svg>')
     return "\n".join(out)
 
 
@@ -199,6 +208,16 @@ def parts_table(parts):
             f'<span class="dn"></span></a>'
         )
     return "\n".join(rows)
+
+
+def gallery(lessons):
+    """A card on the home page for every demo. Its picture is drawn by ui.js."""
+    return "\n".join(
+        f'<li><a href="#{anchor}"><span class="thumb" data-thumb="{name}"></span>'
+        f"<b>{title[0].upper() + title[1:]}</b><small>{card}</small></a></li>"
+        for lesson in lessons
+        for anchor, title, name, card in LAB.findall(lesson["body"])
+    )
 
 
 def contents(parts):
@@ -224,6 +243,8 @@ def check(page, lessons):
                 ast.parse(html.unescape(code))
             except SyntaxError as error:
                 problems.append(f'{lesson["id"]}: Python sample {k}, line {error.lineno}: {error.msg}')
+    if page.count("data-lab=") != page.count("data-thumb="):
+        problems.append("a demo has no card on the home page: check the lines around its heading")
     return problems
 
 
@@ -235,12 +256,15 @@ def main():
     counted = [lesson for lesson in lessons if lesson["counts"]]
     values = {
         "url": URL,
-        "css": (SITE / "style.css").read_text(encoding="utf-8"),
+        "css": "".join((SITE / name).read_text(encoding="utf-8") for name in ("style.css", "ui.css")),
         "js": (SITE / "app.js").read_text(encoding="utf-8"),
         "map": route_map(parts, total),
         "parts_table": parts_table(parts),
         "contents": contents(parts),
         "lessons": "\n".join(part["html"] for part in parts),
+        "gallery": gallery(lessons),
+        "lab_count": sum(lesson["body"].count("data-lab=") for lesson in lessons),
+        "ui_version": hashlib.sha256((SITE / "ui.js").read_bytes()).hexdigest()[:10],
         "sde2_count": total["s"],
         "senior_count": total["n"],
         "lesson_count": total["a"],
@@ -256,7 +280,7 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
     (OUT / "index.html").write_text(page, encoding="utf-8")
-    for name in ("favicon.svg", "preview.png"):
+    for name in ("favicon.svg", "preview.png", "ui.js", "licenses.txt"):
         shutil.copy(SITE / name, OUT)
     size = len(page.encode()) // 1024
     print(f"_site/index.html: {total['a']} lessons, {values['question_count']} questions, {size} KB")

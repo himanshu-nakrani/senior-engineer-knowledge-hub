@@ -14,6 +14,9 @@ level: Senior
 <h4>Raft in plain words</h4>
 <ol><li>Each node is a follower, candidate or leader. Time is split into numbered <strong>terms</strong>.</li><li>If a follower hears nothing from a leader before a random timeout, it becomes a candidate and asks for votes. A majority makes it leader for that term.</li><li>The leader appends client commands to its log and sends them to followers. Once a majority stores an entry, it's <strong>committed</strong> and applied.</li><li>A node only votes for a candidate whose log is at least as up to date, so committed entries are never lost.</li><li>With 5 nodes the cluster survives 2 failures; with 3 nodes, 1. A minority partition can't elect a leader, so it can't accept writes. That's the CP choice.</li></ol>
 <p>You'll rarely implement Raft, but you'll rely on it through <strong>etcd</strong> (Kubernetes), <strong>Consul</strong>, and databases like CockroachDB and TiDB. <strong>ZooKeeper</strong> uses a close relative called Zab.</p>
+<h4 id="try-raft">Try it: crash the leader</h4>
+<p>Write something, then crash the leader and step forward. Then crash two more nodes and try to write again.</p>
+<div class="demo" data-lab="raft" data-card="Crash nodes, watch the vote, and try to lose a write"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Distributed locks and fencing</h4>
 <p>A lock with an expiry (Redis <code>SET key val NX PX 30000</code>) can expire while the holder is paused (a long <abbr title="garbage collection">GC</abbr> pause), so two holders think they own it. The fix is a <strong>fencing token</strong>: the lock service hands out an increasing number with each grant, and the storage rejects writes carrying an older token than it has seen.</p>
 <p><strong>Split brain:</strong> two nodes both believe they're leader. Prevented by majority quorums and fencing.</p>

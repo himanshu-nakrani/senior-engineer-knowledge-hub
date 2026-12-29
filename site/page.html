@@ -20,6 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500&amp;family=Fira+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&amp;display=swap">
+<script>try{const t=JSON.parse(localStorage.getItem("sefg-theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <style>
 {{css}}</style>
 </head>
@@ -28,18 +29,19 @@
 
 <header id="top"><div class="wrap">
 <a class="brand" href="#home" aria-label="Senior Engineer Knowledge Hub, home"><svg viewBox="0 0 34 34" aria-hidden="true"><path class="r-s" d="M2 9H32" stroke-width="6"/><path class="r-n" d="M2 17H32" stroke-width="6"/><path class="r-a" d="M2 25H32" stroke-width="6"/><circle cx="17" cy="17" r="10.5" fill="var(--go)" stroke="var(--ink)" stroke-width="4"/></svg><span>Senior Engineer<br>Knowledge Hub</span></a>
-<div class="srch" role="search"><label class="sr" for="q">Search every lesson</label><input id="q" type="search" placeholder="Search every lesson" autocomplete="off"><kbd aria-hidden="true">/</kbd><div id="hits" hidden></div></div>
+<button type="button" id="find" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8 17.5 17.5"/></svg><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
 <div class="seg" role="group" aria-label="Route"><button type="button" data-r="s">SDE 2</button><button type="button" data-r="n">Senior</button><button type="button" data-r="a">Senior AI</button></div>
-<a id="prog" href="#home"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="count" role="status"></span></a>
+<a id="prog" href="#home"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="count" role="status">0 of {{lesson_count}} done</span></a>
+<button type="button" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
 <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Contents</button>
 <i id="bar" aria-hidden="true"></i>
 </div></header>
 
 <div id="home">
-<div class="field"><div class="wrap">
+<div class="field"><div class="wrap hero">
 <div>
 <h1 tabindex="-1">Senior Engineer Knowledge&nbsp;Hub</h1>
-<p class="say">What senior software and AI engineers are expected to know, in one place: {{lesson_count}} lessons, {{question_count}} interview questions with answers, {{problem_count}} practice problems and timed mock interviews.</p>
+<p class="say">What senior software and AI engineers are expected to know, in one place: {{lesson_count}} lessons, {{question_count}} interview questions with answers, {{problem_count}} practice problems and {{lab_count}} demos you can play with.</p>
 <a class="btn go" href="#memory-hierarchy-latency-numbers">Start with: Memory hierarchy and latency numbers</a>
 <span class="to">New here? <a href="#p1">How to use this hub</a></span>
 </div>
@@ -51,25 +53,35 @@
 <button type="button" data-r="a"><i></i><b>Senior AI Engineer</b><em>{{lesson_count}} lessons</em><span>The senior bar, plus reliable products built on models.</span></button>
 </div>
 </div>
-</div></div>
-<nav class="plan" aria-label="The parts of the hub"><div class="wrap">
+</div>
+<nav class="plan wrap" aria-label="The parts of the hub, as a map">
 {{map}}
-<div class="list">
+</nav></div>
+<div class="wrap two">
+<section class="board"><h2 id="upn">Next on your route</h2><ol class="next" aria-labelledby="upn"></ol></section>
+<section class="practise"><h2>Practise</h2>
+<button type="button" id="deck" aria-haspopup="dialog"><b>Flashcards</b><small>Ten interview questions, about five minutes. What you miss comes back sooner.</small><svg viewBox="0 0 88 60" aria-hidden="true"><rect x="26" y="4" width="56" height="38" rx="5"/><rect x="16" y="11" width="56" height="38" rx="5"/><rect x="6" y="18" width="56" height="38" rx="5"/><path d="M16 31h36M16 41h22"/></svg></button>
+<ul class="kit">
+<li><a href="#question-bank"><i>{{question_count}}</i><b>Interview questions</b><small>With model answers</small></a></li>
+<li><a href="#practice-problems-by-pattern"><i>{{problem_count}}</i><b>Coding problems</b><small id="kp">By pattern, with hints</small></a></li>
+<li><a href="#timed-mock-interviews"><i>{{mock_count}}</i><b>Timed mocks</b><small>With a clock and follow-ups</small></a></li>
+<li><a href="#company-interview-index"><i>{{company_count}}</i><b>Companies</b><small>How they were reported to interview</small></a></li>
+</ul>
+</section>
+</div>
+<section class="wrap gallery"><h2>Try it yourself</h2>
+<p>Each demo sits inside the lesson that explains it.</p>
+<ul>
+{{gallery}}
+</ul>
+</section>
+<nav class="wrap list" aria-label="The parts of the hub">
+<h2>All parts</h2>
 <div class="top"><span>SDE 2</span><span>Senior</span><span>AI</span></div>
 {{parts_table}}
-</div>
-</div></nav>
-<div class="wrap two">
-<section><h2 id="upn">Next on your route</h2><ol class="next" aria-labelledby="upn"></ol></section>
-<section><h2>Practise and look things up</h2>
-<div class="kit">
-<a href="#question-bank"><i>{{question_count}}</i><span><b>Question bank</b><small>With model answers</small></span></a>
-<a href="#practice-problems-by-pattern"><i>{{problem_count}}</i><span><b>Practice problems</b><small id="kp">By pattern, with hints</small></span></a>
-<a href="#timed-mock-interviews"><i>{{mock_count}}</i><span><b>Timed mocks</b><small>With a clock and follow-ups</small></span></a>
-<a href="#company-interview-index"><i>{{company_count}}</i><span><b>Companies</b><small>How they were reported to interview</small></span></a>
-</div>
-<p class="also"><a href="#decision-guides-or-b">Decision guides</a><a href="#numbers-worth-remembering">Numbers</a><a href="#checklists-launch-review-design">Checklists</a><a href="#glossary">Glossary</a><a href="#resources">Resources</a></p>
-</section>
+</nav>
+<div class="wrap desk"><h2>Look things up</h2>
+<p class="also"><a href="#decision-guides-or-b">Decision guides</a><a href="#numbers-worth-remembering">Numbers to remember</a><a href="#checklists-launch-review-design">Checklists</a><a href="#glossary">Glossary</a><a href="#resources">Resources</a></p>
 </div>
 </div>
 
@@ -90,5 +102,6 @@
 <footer><div class="wrap"><p>Senior Engineer Knowledge Hub. Content reviewed December 2026.</p><p>Prices, model limits and product names change quickly, so check anything time-sensitive before you rely on it.</p></div></footer>
 <script>
 {{js}}</script>
+<script defer src="ui.js?v={{ui_version}}"></script>
 </body>
 </html>

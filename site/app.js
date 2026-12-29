@@ -41,21 +41,6 @@
   let cur = null,
     here = null; // the lesson and the part being shown
 
-  /* text of every lesson, for search */
-  const plain = (e) =>
-    new DOMParser()
-      .parseFromString(
-        e.innerHTML.replace(/<\/(td|th|p|li|h4|dt|dd|summary|text)>/g, ' $&'),
-        'text/html',
-      )
-      .body.textContent.replace(/\s+/g, ' ')
-      .trim();
-  const index = lessons.map((d) => {
-    const t = title(d),
-      x = about(d) + '. ' + plain($('.body', d));
-    return { d, t, x, tl: t.toLowerCase(), xl: x.toLowerCase(), p: home(d) };
-  });
-
   /* routes and progress */
   const upNext = () => core.filter((d) => on(d) && !done.has(d.id));
   function paint() {
@@ -137,10 +122,26 @@
       go.href = '#p17';
       go.textContent = 'You finished this route. Open the interview playbook';
     }
+    drawBoard(todo);
+    drive(first);
+    for (const b of $$('.mark')) {
+      const o = done.has(b.dataset.id);
+      b.setAttribute('aria-pressed', o);
+      b.textContent = o ? 'Done' : 'Mark as done';
+    }
+  }
+  /* the departures board: the next lessons on this route. Rows flip only when they change. */
+  let shown = '';
+  function drawBoard(todo) {
+    const next = todo.slice(0, 6),
+      want = route + next.map((d) => d.id).join();
+    if (want === shown) return;
+    shown = want;
     $('.next').replaceChildren(
-      ...todo.slice(0, 5).map((d) => {
+      ...next.map((d, i) => {
         const li = el('li'),
           a = link(d.id);
+        a.style.setProperty('--i', i);
         a.append(
           el('span', 'no', num(home(d))),
           el('b', '', title(d)),
@@ -151,14 +152,46 @@
         return li;
       }),
     );
-    if (!todo.length)
-      $('.next').append(el('li', '', 'Nothing left on this route. Try a timed mock.'));
-    for (const b of $$('.mark')) {
-      const o = done.has(b.dataset.id);
-      b.setAttribute('aria-pressed', o);
-      b.textContent = o ? 'Done' : 'Mark as done';
-    }
+    if (!next.length)
+      $('.next').append(el('li', 'clear', 'Nothing left on this route. Try a timed mock.'));
   }
+
+  /* the train stops at the station of your next lesson, with its number on board */
+  const LINE = { s: '.r-s', n: '.r-n', a: '.r-a' };
+  function drive(next) {
+    const map = $('.plan svg');
+    if (!map.getClientRects().length) return; // hidden on phones and on other pages
+    const line = $(LINE[route], map),
+      train = $('.train', map),
+      part = next ? home(next).id : 'p17';
+    const station = $(`a[data-p="${part}"] circle`, map),
+      stop = +station.getAttribute('cx'),
+      all = line.getTotalLength();
+    let lo = 0,
+      hi = all; // the line always runs to the right, so halving finds the spot
+    while (hi - lo > 0.5) {
+      const mid = (lo + hi) / 2;
+      if (line.getPointAtLength(mid).x < stop) lo = mid;
+      else hi = mid;
+    }
+    train.style.offsetPath = `path("${line.getAttribute('d')}")`;
+    // set the line first, then move, so that a new route starts from its first station
+    if (train.dataset.route !== route) {
+      train.style.transition = 'none';
+      train.style.offsetDistance = '0%';
+      train.getBoundingClientRect();
+      train.style.transition = '';
+      train.dataset.route = route;
+    }
+    train.getBoundingClientRect(); // so that it also moves when the page has just been shown
+    train.style.offsetDistance = `${((100 * lo) / all).toFixed(2)}%`;
+    // stations sit on the middle line, so the train shifts over to them
+    train.style.setProperty(
+      '--side',
+      `${station.getAttribute('cy') - line.getPointAtLength(lo).y}px`,
+    );
+  }
+
   function setRoute(r) {
     route = r;
     save('sefg-route', r);
@@ -389,7 +422,6 @@
     const t = id ? document.getElementById(id) : null,
       d = t?.closest('details.t') || null,
       p = t?.closest('section.part') || null;
-    if (!byLink) ys.set(key, y);
     key = d || p ? id : '';
     if (cur && cur !== d) {
       cur.open = false;
@@ -423,11 +455,19 @@
     byLink = false;
     y = scrollY;
     onScroll();
+    document.dispatchEvent(new CustomEvent('hub:show', { detail: { lesson: cur, part: here } }));
+  }
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  function go() {
+    if (!byLink) ys.set(key, y); // before the browser's own jump moves the page
+    if (document.startViewTransition && !still.matches && document.visibilityState === 'visible')
+      document.startViewTransition(show).ready.catch(() => {}); // skipped when the next one starts
+    else show();
   }
   try {
     history.scrollRestoration = 'manual';
   } catch {}
-  addEventListener('hashchange', show);
+  addEventListener('hashchange', go);
   addEventListener(
     'scroll',
     () => {
@@ -437,6 +477,7 @@
     { passive: true },
   );
   addEventListener('resize', onScroll);
+  matchMedia('(min-width: 1200px)').addEventListener('change', () => drive(upNext()[0]));
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -445,7 +486,7 @@
     byLink = true;
     if (a.getAttribute('href') === location.hash) {
       e.preventDefault();
-      show();
+      go();
     }
   });
   // In a part's list the whole row is a link, so the summary itself shouldn't fold open or take focus.
@@ -459,15 +500,12 @@
 
   /* contents panel on small screens */
   const nav = $('#nav'),
-    menu = $('#menu'),
-    q = $('#q'),
-    hits = $('#hits');
+    menu = $('#menu');
   menu.onclick = () => {
     const o = nav.classList.toggle('on');
     if (o && root.dataset.view === 'home') $('.shell').style.display = 'block';
     menu.setAttribute('aria-expanded', o);
     menu.textContent = o ? 'Close' : 'Contents';
-    hits.hidden = true;
     document.body.style.overflow = o ? 'hidden' : '';
     if (!o) $('.shell').style.display = '';
   };
@@ -477,141 +515,37 @@
     menu.setAttribute('aria-expanded', false);
     menu.textContent = 'Contents';
     document.body.style.overflow = '';
-    hits.hidden = true;
   }
-  document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.srch')) hits.hidden = true;
-  });
 
-  /* search every lesson */
-  function marked(e, text, w) {
-    let i = 0;
-    const l = text.toLowerCase();
-    for (;;) {
-      const j = l.indexOf(w, i);
-      if (j < 0) break;
-      e.append(text.slice(i, j), el('mark', '', text.slice(j, j + w.length)));
-      i = j + w.length;
-    }
-    e.append(text.slice(i));
-  }
-  function find() {
-    const w = q.value.trim().toLowerCase().replace(/\s+/g, ' ');
-    hits.replaceChildren();
-    if (w.length < 2) {
-      hits.hidden = true;
-      return;
-    }
-    const r = index
-      .map((o) => ({ o, s: (o.tl.includes(w) ? 1000 : 0) + (o.xl.split(w).length - 1) }))
-      .filter((v) => v.s)
-      .sort((a, b) => b.s - a.s);
-    for (const { o } of r.slice(0, 25)) {
-      const a = link(o.d.id),
-        b = el('b'),
-        s = el('small', '', names.get(o.p.id)),
-        p = el('p');
-      marked(b, o.t, w);
-      const j = o.xl.indexOf(w);
-      if (j >= 0) {
-        const a0 = j > 60 ? o.x.indexOf(' ', j - 60) + 1 : 0,
-          z = o.x.lastIndexOf(' ', j + w.length + 90);
-        marked(
-          p,
-          (a0 ? '… ' : '') + o.x.slice(Math.min(a0, j), Math.max(z, j + w.length)) + ' …',
-          w,
-        );
-      }
-      a.append(el('span', 'no', num(o.p)), b, s, p);
-      hits.append(a);
-    }
-    if (!r.length)
-      hits.append(
-        el(
-          'p',
-          '',
-          `No lesson mentions “${q.value.trim()}”. Try a shorter word, such as “cache” or “index”.`,
-        ),
-      );
-    hits.hidden = false;
-    hits.scrollTop = 0;
-  }
-  q.addEventListener('input', find);
-  q.addEventListener('focus', find);
-  $('.srch').addEventListener('keydown', (e) => {
-    const l = $$('a', hits),
-      i = l.indexOf(document.activeElement);
-    if (e.key === 'Escape') {
-      shut();
-      q.blur();
-    } else if (!hits.hidden && l.length && e.key === 'ArrowDown') {
-      e.preventDefault();
-      l[Math.min(i + 1, l.length - 1)].focus();
-    } else if (!hits.hidden && e.key === 'ArrowUp' && i >= 0) {
-      e.preventDefault();
-      (i ? l[i - 1] : q).focus();
-    } else if (e.key === 'Enter' && e.target === q && l[0]) l[0].click();
-  });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && nav.classList.contains('on')) {
       shut();
       menu.focus();
     }
-    if (e.key === '/' && !e.target.closest('input,select,textarea')) {
-      e.preventDefault();
-      q.focus();
-    }
   });
 
-  /* code: light highlighting and a copy button */
-  const KW = {
-    python:
-      'False|None|True|and|as|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield',
-    sql: 'SELECT|FROM|WHERE|LEFT|JOIN|ON|AS|IS|NULL|GROUP BY|HAVING|ORDER BY|LIMIT|INSERT INTO|VALUES|UPDATE|SET|CREATE|TABLE|INDEX|EXTENSION|USING|WITH|OVER|PARTITION|OF|FOR|TO|BY|RANGE|DESC|CONFLICT|DO|AND|BEGIN|COMMIT|INTERVAL|EXPLAIN|ANALYZE|PRIMARY KEY|NOT|IN|OR|DISTINCT|EXISTS|REFERENCES|CHECK|UNIQUE|DEFAULT|GENERATED|ALWAYS|IDENTITY|RETURNING|SKIP LOCKED|CASE|WHEN|THEN|ELSE|END|ASC|LIKE|BETWEEN|DELETE|FILTER|WITHIN GROUP',
-    c: 'for|int|return',
-    ts: 'as|async|await|break|case|class|const|continue|default|else|export|extends|false|finally|for|from|function|if|import|in|interface|let|never|new|null|number|of|return|satisfies|string|switch|throw|true|try|type|undefined|unknown|while',
-    docker: 'FROM|WORKDIR|COPY|RUN|USER|ENV|EXPOSE|CMD|AS',
-    lua: 'local|if|then|else|end|return|and|or|not|function',
-    bash: '',
-    yaml: '',
-    text: '',
-  };
-  const CM = {
-    python: '#[^\\n]*',
-    bash: '#[^\\n]*',
-    yaml: '#[^\\n]*',
-    docker: '#[^\\n]*',
-    sql: '--[^\\n]*',
-    lua: '--[^\\n]*',
-    c: '//[^\\n]*',
-    ts: '//[^\\n]*',
-    text: '(?!)',
-  };
+  /* theme: follow the device until the reader picks one */
+  const themes = ['auto', 'light', 'dark'];
+  const themeButton = $('#theme');
+  function setTheme(name) {
+    if (name === 'auto') delete root.dataset.theme;
+    else root.dataset.theme = name;
+    root.dataset.themeChoice = name;
+    save('sefg-theme', name);
+    const words = { auto: 'same as your device', light: 'light', dark: 'dark' };
+    themeButton.setAttribute('aria-label', `Theme: ${words[name]}. Change it`);
+    themeButton.title = `Theme: ${words[name]}`;
+  }
+  themeButton.onclick = () =>
+    setTheme(themes[(themes.indexOf(root.dataset.themeChoice ?? 'auto') + 1) % themes.length]);
+  setTheme(themes.includes(load('sefg-theme', 'auto')) ? load('sefg-theme', 'auto') : 'auto');
+
+  /* a copy button on every code sample. The colours come from ui/src/code.js */
   for (const pre of $$('pre[data-lang]')) {
-    const L = pre.dataset.lang,
-      c = $('code', pre),
-      src = c.textContent;
-    if (L !== 'text') {
-      const re = new RegExp(
-        `(?<s>"""[\\s\\S]*?"""|"(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*')|(?<c>${CM[L]})|\\b(?<k>${KW[L] || '(?!)'})\\b`,
-        'g',
-      );
-      let i = 0;
-      c.textContent = '';
-      for (const m of src.matchAll(re)) {
-        if (!m[0]) continue;
-        c.append(src.slice(i, m.index));
-        const s = document.createElement('span');
-        s.className = m.groups.s ? 's' : m.groups.c ? 'c' : 'k';
-        s.textContent = m[0];
-        c.append(s);
-        i = m.index + m[0].length;
-      }
-      c.append(src.slice(i));
-    }
-    const b = document.createElement('button');
+    const c = $('code', pre),
+      src = c.textContent,
+      b = el('button', '', 'Copy');
     b.type = 'button';
-    b.textContent = 'Copy';
     b.onclick = async () => {
       try {
         await navigator.clipboard.writeText(src);
@@ -829,6 +763,30 @@
   bankBox.addEventListener('toggle', () => {
     if (bankBox.open && bank.dataset.r !== route) fillBank();
   });
+
+  window.hub = {
+    lessons,
+    core,
+    parts,
+    names,
+    title,
+    about,
+    num,
+    home,
+    on,
+    done,
+    load,
+    save,
+    setRoute,
+    show,
+    get route() {
+      return route;
+    },
+    get lesson() {
+      return cur;
+    },
+  };
+  $('#find').addEventListener('click', () => (window.hub.wantsSearch = true));
 
   show();
 }

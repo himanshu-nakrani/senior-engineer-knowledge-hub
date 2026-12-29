@@ -67,6 +67,9 @@ def cheapest_flight(n, flights, src, dst, stops):
 <tr><td>Between all pairs, few nodes</td><td data-l="Use">Floyd-Warshall</td><td data-l="Cost">V³</td></tr>
 <tr><td>No cycles</td><td data-l="Use">Topological order, then one pass</td><td data-l="Cost">V + E</td></tr>
 </tbody></table></div>
+<h4 id="try-path-finding">Try it: three ways across a map</h4>
+<p>Mud costs 5 to enter and a clear cell costs 1. Draw some of each, then switch the method. Look at how many cells each one had to check.</p>
+<div class="demo" data-lab="path-finding" data-card="Draw walls and mud, then compare BFS, Dijkstra and A*"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Interview questions</h4><div class="qa">
 <details><summary>How do you find groups of services that all depend on each other in a circle?</summary><div>Those are strongly connected components: groups in which every node can reach every other. Tarjan's algorithm finds them in one depth-first pass with the same idea as bridges. Any group larger than one is a cycle. Collapse each group into one node and what's left has no cycles, so you can order it.</div></details>
 <details><summary>Dijkstra is too slow on your graph. What can you do?</summary><div>Stop as soon as the target leaves the heap. Search from both ends at once. If you can estimate the distance left, use A*. If the graph rarely changes and is queried often, prepare it in advance with shortcuts, as map services do.</div></details>

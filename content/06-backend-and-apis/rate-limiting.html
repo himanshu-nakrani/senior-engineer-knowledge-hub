@@ -25,6 +25,9 @@ class TokenBucket:
                 return True
             return False</code></pre></div>
 <p><strong>Distributed:</strong> keep counters in Redis and update them atomically with a Lua script (or <code>INCR</code> + <code>EXPIRE</code> for fixed windows), keyed by user or API key. Return <code>429</code> with a <code>Retry-After</code> header.</p>
+<h4 id="try-rate-limiter">Try it: three limiters, the same requests</h4>
+<p>Each limiter allows 10 requests every 10 seconds, and all three get the same traffic. Look at the first pattern: ten requests just before a window ends, and ten just after.</p>
+<div class="demo" data-lab="rate-limiter" data-card="See a fixed window let twice the limit through"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>A token bucket in Redis</h4>
 <div class="code"><div><span>Lua, runs atomically inside Redis</span></div><pre data-lang="lua" tabindex="0"><code>-- KEYS[1] bucket; ARGV: capacity, refill per second, cost
 local now = redis.call('TIME'); now = now[1] + now[2] / 1e6  -- one clock for every client

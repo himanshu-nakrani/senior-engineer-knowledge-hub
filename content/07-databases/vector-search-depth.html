@@ -23,6 +23,9 @@ ORDER BY embedding &lt;=&gt; $1     -- cosine distance to the query vector
 LIMIT 10;</code></pre></div>
 <p>One surprise: the index finds near vectors first and the <code>WHERE</code> is applied afterwards. For a small tenant you may get fewer than ten rows. Since pgvector 0.8 you can set <code>hnsw.iterative_scan</code> so that it keeps looking, or give each tenant its own partition.</p>
 <p><strong>Memory maths:</strong> 10M vectors × 1,536 dims × 4 bytes ≈ 61 GB before index overhead. That's why quantisation and smaller-dimension embeddings matter.</p>
+<h4 id="try-vector-search">Try it: how much does the index miss?</h4>
+<p>Each dot stands for a text, and close dots mean similar things. Move the query to the border between two groups, then open more groups.</p>
+<div class="demo" data-lab="vector-search" data-card="Move a query over a map and see what an index misses"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>Choosing index settings with a measurement</h4>
 <p>Approximate search trades recall for speed, and you can measure the trade. Take 200 real queries, find the true top 10 for each by brute force, then see what share the index returns as you raise <code>ef_search</code>. You might see 90% recall at 2 ms and 98% at 6 ms. Pick a point on that curve; don't accept a default you haven't looked at.</p>
 <ul>

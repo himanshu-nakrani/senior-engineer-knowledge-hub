@@ -7,9 +7,11 @@ What senior software and AI engineers are expected to know, in one place.
 [![The home page: pick a route, then follow it on a transit map of 18 parts](site/preview.png)](https://himanshu-nakrani.github.io/senior-engineer-knowledge-hub/)
 
 - **169 lessons in 18 parts**, from algorithms, databases and system design to machine learning, LLMs, agents and security
-- **338 interview questions** with model answers, **160 practice problems** grouped by pattern, and **11 timed mock interviews**
+- **12 demos inside the lessons.** Crash a Raft leader, add a server to a hash ring, draw walls for a path finder, or move a fraud threshold
+- **338 interview questions** with model answers, also as flashcards that bring back what you missed
+- **160 practice problems** grouped by pattern, and **11 timed mock interviews**
 - **Three routes:** SDE 2, Senior Software Engineer and Senior AI Engineer. Pick one and the hub shows only what you need
-- Search, dark theme and progress tracking. Your progress stays in your own browser
+- Search with Ctrl+K, light and dark themes, and progress tracking. Your progress stays in your own browser
 
 The content was reviewed in December 2026. Prices, model limits and product names change quickly, so check those before you rely on them.
 
@@ -51,9 +53,23 @@ python3 -m http.server -d _site 8000    # then open http://localhost:8000
 
 You need Python 3.9 or newer and nothing else. The build stops if a link leads nowhere, two IDs clash, a lesson isn't listed in its part, or a Python sample has a syntax error.
 
+## Change the demos, the search or the flashcards
+
+They're written in React and D3, in [`ui/src/`](ui/src). The bundle `site/ui.js` is committed, so the site itself builds without Node.
+
+```sh
+cd ui
+npm install
+npm run build    # writes site/ui.js and site/licenses.txt
+npm test         # checks the logic behind the demos
+```
+
+A demo is one line in a lesson, `<div class="demo" data-lab="raft" …>`, under a heading that starts with "Try it:". It gets a card on the home page by itself. The logic is in `ui/src/logic/` and the drawing in `ui/src/labs/`.
+
 | Path | What it holds |
 | --- | --- |
 | `content/` | One folder per part, one file per lesson |
 | `site/` | The page frame, styles, script, icon and preview picture |
+| `ui/` | Demos, search and flashcards, with their tests |
 | `build.py` | Joins everything into one page |
-| `.github/workflows/pages.yml` | Builds and deploys on every push to `main` |
+| `.github/workflows/pages.yml` | Tests, builds and deploys on every push to `main` |

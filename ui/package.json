@@ -1,0 +1,25 @@
+{
+  "name": "hub-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@floating-ui/react": "0.27.20",
+    "@headlessui/react": "2.2.10",
+    "d3-array": "3.2.4",
+    "d3-contour": "4.0.2",
+    "d3-delaunay": "6.0.4",
+    "d3-scale": "4.0.2",
+    "d3-shape": "3.2.0",
+    "highlight.js": "11.12.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

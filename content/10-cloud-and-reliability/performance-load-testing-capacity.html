@@ -14,6 +14,9 @@ level: Senior
 <tr><td>99%</td><td>1,000 ms</td></tr>
 </tbody></table></div>
 <p>Real systems differ in detail but have the same shape. Running at 60–70% isn't waste; it's what keeps latency flat when traffic jumps.</p>
+<h4 id="try-queue">Try it: how full is too full?</h4>
+<p>Raise the load slowly past 80%. Then add workers and see how much later the curve bends.</p>
+<div class="demo" data-lab="queue" data-card="Raise the load and feel where the wait takes off"><p class="wait">This demo runs in your browser and needs JavaScript.</p></div>
 <h4>A load test that tells the truth</h4>
 <ol>
 <li><strong>Write the question first.</strong> "Can checkout handle 3,000 orders a minute with p99 under 800 ms?"</li>
